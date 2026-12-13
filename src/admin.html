@@ -443,7 +443,7 @@ td.wrap { white-space: normal; max-width: 260px; overflow: hidden; text-overflow
           </div>
           <div class="field full">
             <label for="password">Пароль (необязательно)</label>
-            <input id="password" name="password" type="text" placeholder="если ссылка приватная" maxlength="128">
+            <input id="password" name="password" type="password" autocomplete="new-password" placeholder="если ссылка приватная" maxlength="128">
           </div>
         </div>
         <button class="btn btn-primary btn-block" type="submit" id="createBtn">Создать ссылку</button>
@@ -794,9 +794,9 @@ function modalHead(title, subtitle) {
   return `<div class="modal-head"><div><h3>${esc(title)}</h3>${subtitle ? `<p>${esc(subtitle)}</p>` : ""}</div><button class="modal-close" type="button" data-close>×</button></div>`;
 }
 
-async function showQr(id, slug) {
+async function showQr(id, slug, shortUrlOverride) {
   const link = findLink(id);
-  const shortUrl = link ? link.shortUrl : "";
+  const shortUrl = shortUrlOverride || (link ? link.shortUrl : location.origin + "/" + slug);
   openModal(`
     ${modalHead("QR-код", "/" + slug)}
     <div class="qr-wrap"><img id="qrImg" alt="QR-код для /${esc(slug)}"></div>
@@ -846,7 +846,7 @@ function openEdit(id) {
         </div>
         <div class="field full">
           <label for="editPassword">${link.hasPassword ? "Новый пароль" : "Пароль"}</label>
-          <input id="editPassword" type="text" placeholder="${link.hasPassword ? "оставьте пустым, чтобы не менять" : "необязательно"}" maxlength="128">
+          <input id="editPassword" type="password" autocomplete="new-password" placeholder="${link.hasPassword ? "оставьте пустым, чтобы не менять" : "необязательно"}" maxlength="128">
         </div>
         ${link.hasPassword ? `<label class="check full"><input id="editClearPassword" type="checkbox"> Убрать пароль</label>` : ""}
         <label class="check full"><input id="editActive" type="checkbox" ${link.active ? "checked" : ""}> Ссылка включена</label>
@@ -992,7 +992,7 @@ $("#created").addEventListener("click", (event) => {
   const box = $("#created");
   const action = button.dataset.created;
   if (action === "copy") copyText(box.dataset.shortUrl || "");
-  else if (action === "qr") showQr(box.dataset.id, box.dataset.slug);
+  else if (action === "qr") showQr(box.dataset.id, box.dataset.slug, box.dataset.shortUrl);
   else box.classList.add("hidden");
 });
 
@@ -1000,7 +1000,6 @@ $("#modalRoot").addEventListener("click", (event) => {
   if (event.target === $("#modalRoot")) { closeModal(); return; }
   if (event.target.closest("[data-close]")) { closeModal(); return; }
   if (event.target.closest("[data-qr-copy]")) {
-    const link = state.items.find((item) => item.id === event.target.closest("[data-qr-copy]")?.dataset?.id);
     const url = $("#qrUrl")?.textContent || "";
     if (url) copyText(url);
   }

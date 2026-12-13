@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { generateSlug, normalizeSlug, validateSlug } from "../src/slugs";
 import { hashPassword, verifyPassword } from "../src/passwords";
 import { constantTimeEqual } from "../src/utils";
-import { parseExpiry, parseMaxClicks, validateTargetUrl } from "../src/links";
+import { parseExpiry, parseMaxClicks, resolveBase, validateTargetUrl } from "../src/links";
 
 describe("слаги", () => {
   it("валидирует корректные", () => {
@@ -73,5 +73,15 @@ describe("утилиты", () => {
     expect(parseMaxClicks(10).maxClicks).toBe(10);
     expect(parseMaxClicks(0).error).toBeTruthy();
     expect(parseMaxClicks(null).maxClicks).toBeNull();
+  });
+
+  it("выбирает адрес для ссылок", () => {
+    expect(resolveBase("http://localhost:8787/api/links", "https://prod.test")).toBe(
+      "http://localhost:8787",
+    );
+    expect(resolveBase("https://short.test/api/links", "https://prod.test/")).toBe(
+      "https://prod.test",
+    );
+    expect(resolveBase("https://short.test/api/links", "")).toBe("https://short.test");
   });
 });

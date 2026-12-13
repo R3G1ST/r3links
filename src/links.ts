@@ -2,9 +2,13 @@ import type { Env, LinkRow, LinkStatus, LinkView } from "./types";
 import { booleanFromDb, clientIp, dateKey, hmacSha256, iso, truncate } from "./utils";
 
 export function resolveBase(requestUrl: string, configured: string | undefined): string {
+  const parsed = new URL(requestUrl);
+  if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "::1") {
+    return parsed.origin;
+  }
   const value = (configured ?? "").trim();
   if (value) return value.replace(/\/+$/, "");
-  return new URL(requestUrl).origin;
+  return parsed.origin;
 }
 
 export function linkStatus(link: LinkRow, now = Date.now()): LinkStatus {

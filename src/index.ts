@@ -43,6 +43,8 @@ app.get("/admin", (c) => {
   return c.html(adminHtml);
 });
 
+app.get("/admin/", (c) => c.redirect("/admin", 301));
+
 app.get("/favicon.svg", () =>
   new Response(FAVICON_SVG, {
     headers: {
@@ -145,7 +147,11 @@ function getCookie(header: string | undefined, name: string): string | undefined
     const index = part.indexOf("=");
     if (index < 0) continue;
     if (part.slice(0, index).trim() === name) {
-      return decodeURIComponent(part.slice(index + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(index + 1).trim());
+      } catch {
+        return undefined;
+      }
     }
   }
   return undefined;

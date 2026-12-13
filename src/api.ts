@@ -145,6 +145,9 @@ api.post("/links", async (c) => {
   if (password.error) return bad(c, password.error, "password");
 
   let slug = "";
+  if ("slug" in body && body.slug !== null && body.slug !== undefined && typeof body.slug !== "string") {
+    return bad(c, "Слаг должен быть строкой", "slug");
+  }
   const customSlug = typeof body.slug === "string" ? normalizeSlug(body.slug) : "";
   if (customSlug) {
     const slugError = validateSlug(customSlug);
