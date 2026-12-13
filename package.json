@@ -5,7 +5,7 @@
   "type": "module",
   "description": "R3 Links — сократитель ссылок на Cloudflare Workers + D1",
   "scripts": {
-    "dev": "wrangler dev --var ENVIRONMENT:development",
+    "dev": "wrangler dev --var ENVIRONMENT:development --var TURNSTILE_SITE_KEY:1x00000000000000000000AA",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

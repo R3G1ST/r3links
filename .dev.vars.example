@@ -3,3 +3,6 @@
 ADMIN_KEY=dev-admin-key-change-me
 IP_HASH_SECRET=dev-ip-hash-secret-change-me
 UNLOCK_SECRET=dev-unlock-secret-change-me
+
+# Тестовый секрет Turnstile (всегда пропускает) — только для локальной разработки.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
