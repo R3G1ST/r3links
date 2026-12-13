@@ -4,8 +4,8 @@
 
 Сократитель ссылок на Cloudflare Workers + D1: короткие адреса, статистика переходов, QR-коды, срок жизни, лимит переходов и пароль. Управление — через админку по админ-ключу.
 
-Живой адрес: **https://r3links.r-links.workers.dev**  
-Админка: **https://r3links.r-links.workers.dev/admin**
+Живой адрес: **https://s.r-links.workers.dev**  
+Админка: **https://s.r-links.workers.dev/admin**
 
 ## Возможности
 
@@ -107,7 +107,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | `IP_HASH_SECRET` | secret | Соль для хеширования IP |
 | `UNLOCK_SECRET` | secret | Подпись cookie разблокировки ссылок с паролем |
 
-`PUBLIC_BASE` сейчас указывает на `https://r3links.r-links.workers.dev`. После подключения своего домена поменяйте его и выполните `npx wrangler deploy`.
+`PUBLIC_BASE` сейчас указывает на `https://s.r-links.workers.dev`. После подключения своего домена поменяйте его и выполните `npx wrangler deploy`.
 
 ## API
 
@@ -120,7 +120,7 @@ Authorization: Bearer <ADMIN_KEY>
 ### Создать ссылку
 
 ```bash
-curl -X POST https://r3links.r-links.workers.dev/api/links \
+curl -X POST https://s.r-links.workers.dev/api/links \
   -H "Authorization: Bearer $ADMIN_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -187,7 +187,7 @@ npx wrangler d1 execute r3links --remote --file=backups/r3links-YYYYMMDD-HHMMSS.
 ## Проверка живого деплоя
 
 ```bash
-SHORT_BASE=https://r3links.r-links.workers.dev ADMIN_KEY=... ./scripts/smoke.sh
+SHORT_BASE=https://s.r-links.workers.dev ADMIN_KEY=... ./scripts/smoke.sh
 ```
 
 ## Безопасность и ограничения

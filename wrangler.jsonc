@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "r3links",
+  "name": "s",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
@@ -9,7 +9,7 @@
     "enabled": true
   },
   "vars": {
-    "PUBLIC_BASE": "https://r3links.r-links.workers.dev"
+    "PUBLIC_BASE": "https://s.r-links.workers.dev"
   },
   "d1_databases": [
     {

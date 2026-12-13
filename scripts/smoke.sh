@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Проверка живого деплоя.
-#   SHORT_BASE=https://r3links.r-links.workers.dev ADMIN_KEY=... ./scripts/smoke.sh
+#   SHORT_BASE=https://s.r-links.workers.dev ADMIN_KEY=... ./scripts/smoke.sh
 : "${SHORT_BASE:?укажите SHORT_BASE}"
 : "${ADMIN_KEY:?укажите ADMIN_KEY}"
 
