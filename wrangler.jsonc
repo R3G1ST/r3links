@@ -5,11 +5,17 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "s.qmbox.ru",
+      "custom_domain": true
+    }
+  ],
   "observability": {
     "enabled": true
   },
   "vars": {
-    "PUBLIC_BASE": "https://s.r-links.workers.dev"
+    "PUBLIC_BASE": "https://s.qmbox.ru"
   },
   "d1_databases": [
     {

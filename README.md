@@ -4,8 +4,8 @@
 
 Сократитель ссылок на Cloudflare Workers + D1: короткие адреса, статистика переходов, QR-коды, срок жизни, лимит переходов и пароль. Управление — через админку по админ-ключу.
 
-Живой адрес: **https://s.r-links.workers.dev**  
-Админка: **https://s.r-links.workers.dev/admin**
+Живой адрес: **https://s.qmbox.ru**  
+Админка: **https://s.qmbox.ru/admin**
 
 ## Возможности
 
@@ -107,7 +107,7 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 | `IP_HASH_SECRET` | secret | Соль для хеширования IP |
 | `UNLOCK_SECRET` | secret | Подпись cookie разблокировки ссылок с паролем |
 
-`PUBLIC_BASE` сейчас указывает на `https://s.r-links.workers.dev`. После подключения своего домена поменяйте его и выполните `npx wrangler deploy`.
+`PUBLIC_BASE` указывает на `https://s.qmbox.ru`. Если подключите дополнительный домен, обновите его и выполните `npx wrangler deploy`.
 
 ## API
 
@@ -120,7 +120,7 @@ Authorization: Bearer <ADMIN_KEY>
 ### Создать ссылку
 
 ```bash
-curl -X POST https://s.r-links.workers.dev/api/links \
+curl -X POST https://s.qmbox.ru/api/links \
   -H "Authorization: Bearer $ADMIN_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -158,17 +158,20 @@ GET    /api/links/:id/qr.svg
 
 У `PATCH` пароль можно убрать, передав `"password": null`; чтобы не менять — не передавать поле.
 
-## Свой домен
+## Домены
 
-Custom Domain подключается в `wrangler.jsonc`:
+Основной адрес — `s.qmbox.ru`. Он прописан в `routes` и `PUBLIC_BASE`, DNS-запись и сертификат создаёт Cloudflare.
+
+Чтобы добавить ещё один домен, допишите маршрут в `wrangler.jsonc`:
 
 ```jsonc
 "routes": [
+  { "pattern": "s.qmbox.ru", "custom_domain": true },
   { "pattern": "go.reload23.ru", "custom_domain": true }
 ]
 ```
 
-Затем `npx wrangler deploy`: Cloudflare сам создаст DNS-запись и сертификат. Не забудьте обновить `PUBLIC_BASE` на новый адрес. Старый `workers.dev` продолжит работать как запасной вход, если не отключить `workers_dev`.
+Затем `npx wrangler deploy`. Не забудьте обновить `PUBLIC_BASE` на канонический адрес. Старый `workers.dev` продолжит работать как запасной вход, если не отключить `workers_dev`.
 
 ## Бэкапы
 
@@ -187,7 +190,7 @@ npx wrangler d1 execute r3links --remote --file=backups/r3links-YYYYMMDD-HHMMSS.
 ## Проверка живого деплоя
 
 ```bash
-SHORT_BASE=https://s.r-links.workers.dev ADMIN_KEY=... ./scripts/smoke.sh
+SHORT_BASE=https://s.qmbox.ru ADMIN_KEY=... ./scripts/smoke.sh
 ```
 
 ## Безопасность и ограничения
