@@ -3,6 +3,7 @@ import { generateSlug, normalizeSlug, validateSlug } from "../src/slugs";
 import { hashPassword, verifyPassword } from "../src/passwords";
 import { constantTimeEqual } from "../src/utils";
 import { parseExpiry, parseMaxClicks, resolveBase, validateTargetUrl } from "../src/links";
+import { createSessionToken, verifySessionToken } from "../src/session";
 
 describe("слаги", () => {
   it("валидирует корректные", () => {
@@ -83,5 +84,17 @@ describe("утилиты", () => {
       "https://prod.test",
     );
     expect(resolveBase("https://short.test/api/links", "")).toBe("https://short.test");
+  });
+
+  it("подписывает и проверяет сессионный токен", async () => {
+    const session = await createSessionToken("test-secret", 3);
+    expect(await verifySessionToken(session.token, "test-secret", 3)).toBe(true);
+    expect(await verifySessionToken(session.token, "other-secret", 3)).toBe(false);
+    expect(await verifySessionToken(session.token, "test-secret", 4)).toBe(false);
+    expect(await verifySessionToken(session.token + "x", "test-secret", 3)).toBe(false);
+    expect(await verifySessionToken(undefined, "test-secret", 3)).toBe(false);
+
+    const expired = await createSessionToken("test-secret", 1, -1000);
+    expect(await verifySessionToken(expired.token, "test-secret", 1)).toBe(false);
   });
 });

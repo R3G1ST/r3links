@@ -138,7 +138,71 @@ input::placeholder { color: #526176; }
   display: flex; gap: 7px; align-items: baseline;
 }
 .stat b { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
-.top-actions { display: flex; gap: 8px; }
+.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mode-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 10px; border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(14,19,27,.7);
+  color: var(--muted); font-size: 11.5px; font-weight: 700;
+  white-space: nowrap;
+}
+.mode-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.mode-badge.key { color: #9aa8ba; }
+.mode-badge.password { color: #74b9ff; border-color: rgba(116,185,255,.25); background: rgba(116,185,255,.06); }
+.mode-badge.open { color: #ffc857; border-color: rgba(255,200,87,.3); background: rgba(255,200,87,.07); }
+.open-warning {
+  max-width: 1260px;
+  margin: 0 auto 4px;
+  padding: 11px 16px;
+  border: 1px solid rgba(255,200,87,.3);
+  background: rgba(255,200,87,.07);
+  color: #ffe1a1;
+  border-radius: 12px;
+  font-size: 13px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.open-warning .link-btn { color: #ffc857; }
+.link-btn {
+  background: none; border: 0; padding: 0;
+  color: var(--accent); font-size: 12.5px;
+  text-decoration: underline; cursor: pointer;
+}
+#keyFallback, #passwordFallback { display: block; margin-top: 14px; }
+.access-options { display: grid; gap: 10px; margin-bottom: 16px; }
+.access-option {
+  display: grid; grid-template-columns: 20px 1fr; gap: 10px;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.access-option:hover { background: rgba(255,255,255,.018); }
+.access-option.selected { border-color: rgba(182,240,90,.55); background: rgba(182,240,90,.05); }
+.access-option input { margin: 3px 0 0; accent-color: var(--accent); }
+.access-option .option-title { display: block; font-weight: 700; margin-bottom: 3px; }
+.access-option .option-text { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.access-warning {
+  margin: 0 0 16px;
+  padding: 12px 13px;
+  border: 1px solid rgba(255,200,87,.35);
+  background: rgba(255,200,87,.08);
+  color: #ffe1a1;
+  border-radius: 11px;
+  font-size: 13px;
+}
+.settings-note {
+  margin: 14px 0 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: rgba(255,255,255,.018);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.settings-note .mono { color: #c7d4e5; }
 
 .layout {
   max-width: 1260px;
@@ -389,17 +453,19 @@ td.wrap { white-space: normal; max-width: 260px; overflow: hidden; text-overflow
       <div class="mark">R3</div>
       <div class="brand-name">R3 <span>Links</span></div>
     </div>
-    <h1>Вход в админку</h1>
-    <p>Введите админ-ключ Cloudflare Worker, чтобы управлять ссылками и смотреть статистику.</p>
+    <h1 id="loginTitle">Вход в админку</h1>
+    <p id="loginHint">Введите админ-ключ Cloudflare Worker, чтобы управлять ссылками и смотреть статистику.</p>
     <div id="loginError" class="alert hidden"></div>
     <form id="loginForm">
       <div class="field">
-        <label for="adminKey">Админ-ключ</label>
-        <input id="adminKey" type="password" autocomplete="current-password" placeholder="Вставьте ключ" required>
+        <label for="loginCredential" id="loginLabel">Админ-ключ</label>
+        <input id="loginCredential" type="password" autocomplete="current-password" placeholder="Вставьте ключ" required>
       </div>
-      <button class="btn btn-primary btn-block" type="submit">Войти</button>
+      <button class="btn btn-primary btn-block" type="submit" id="loginBtn">Войти</button>
     </form>
-    <div class="hint">Ключ хранится только в этой вкладке (sessionStorage) и отправляется лишь на этот Worker. После закрытия вкладки его нужно ввести снова.</div>
+    <button class="link-btn hidden" id="keyFallback" type="button">Войти по резервному ключу Cloudflare</button>
+    <button class="link-btn hidden" id="passwordFallback" type="button">Вернуться ко входу по паролю</button>
+    <div class="hint" id="loginNote">Ключ хранится только в этой вкладке (sessionStorage) и отправляется лишь на этот Worker. После закрытия вкладки его нужно ввести снова.</div>
   </div>
 </div>
 
@@ -411,10 +477,17 @@ td.wrap { white-space: normal; max-width: 260px; overflow: hidden; text-overflow
     </div>
     <div class="stats" id="stats"></div>
     <div class="top-actions">
+      <span class="mode-badge key" id="modeBadge"></span>
+      <button class="btn btn-ghost" id="accessBtn" type="button">Доступ</button>
       <button class="btn btn-ghost" id="refreshBtn" type="button">Обновить</button>
       <button class="btn btn-ghost" id="logoutBtn" type="button">Выйти</button>
     </div>
   </header>
+
+  <div id="openWarning" class="open-warning hidden">
+    <span><b>Открытый доступ.</b> Любой, кто знает адрес /admin, может управлять ссылками.</span>
+    <button class="link-btn" id="openWarningSettings" type="button">Настроить доступ</button>
+  </div>
 
   <main class="layout">
     <section class="card create-card">
@@ -484,8 +557,13 @@ td.wrap { white-space: normal; max-width: 260px; overflow: hidden; text-overflow
 
 <script>
 const $ = (selector, root = document) => root.querySelector(selector);
+const STORE_KEY = "r3links_admin_key";
+const STORE_TOKEN = "r3links_admin_token";
 const state = {
-  key: sessionStorage.getItem("r3links_admin_key") || "",
+  mode: "key",
+  loginMode: "key",
+  hasPassword: false,
+  credential: "",
   items: [],
   total: 0,
   limit: 20,
@@ -548,12 +626,12 @@ function toast(message, kind = "ok") {
 
 async function request(path, options = {}, opts = {}) {
   const headers = { ...(options.headers || {}) };
-  if (state.key) headers.Authorization = "Bearer " + state.key;
+  if (state.credential) headers.Authorization = "Bearer " + state.credential;
   if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
   const res = await fetch(path, { ...options, headers });
   if (res.status === 401 && !opts.noLogout) {
     logout();
-    throw new ApiError("Неверный админ-ключ", 401, null);
+    throw new ApiError("Требуется вход", 401, null);
   }
   let data = null;
   const type = res.headers.get("content-type") || "";
@@ -569,41 +647,143 @@ async function request(path, options = {}, opts = {}) {
   return data;
 }
 
-function logout() {
-  state.key = "";
-  sessionStorage.removeItem("r3links_admin_key");
-  $("#app").classList.add("hidden");
-  $("#loginScreen").classList.remove("hidden");
-  $("#adminKey").value = "";
-  closeModal();
+function setModeBadge() {
+  const badge = $("#modeBadge");
+  badge.className = "mode-badge " + state.mode;
+  badge.textContent =
+    state.mode === "open" ? "открытый доступ" :
+    state.mode === "password" ? "по паролю" : "по ключу";
+  $("#openWarning").classList.toggle("hidden", state.mode !== "open");
+  $("#logoutBtn").classList.toggle("hidden", state.mode === "open");
 }
 
-function showLogin(error) {
+async function refreshAuthStatus() {
+  try {
+    const response = await fetch("/api/auth/status", { cache: "no-store" });
+    const data = await response.json();
+    state.mode = data.mode === "open" || data.mode === "password" ? data.mode : "key";
+    state.hasPassword = Boolean(data.hasPassword);
+  } catch {
+    /* оставляем текущее состояние */
+  }
+  setModeBadge();
+}
+
+function showLogin(mode = state.mode, error) {
+  state.loginMode = mode === "key" ? "key" : "password";
   $("#app").classList.add("hidden");
   $("#loginScreen").classList.remove("hidden");
+
+  if (state.loginMode === "password") {
+    $("#loginHint").textContent = "Введите пароль администратора.";
+    $("#loginLabel").textContent = "Пароль";
+    $("#loginCredential").placeholder = "Пароль";
+    $("#loginNote").textContent = "Пароль можно задать или изменить внутри админки, в разделе «Доступ».";
+  } else {
+    $("#loginHint").textContent = "Введите админ-ключ Cloudflare Worker, чтобы управлять ссылками и смотреть статистику.";
+    $("#loginLabel").textContent = "Админ-ключ";
+    $("#loginCredential").placeholder = "Вставьте ключ";
+    $("#loginNote").textContent = "Ключ хранится только в этой вкладке (sessionStorage) и отправляется лишь на этот Worker.";
+  }
+
+  $("#loginCredential").value = "";
+  $("#loginBtn").disabled = false;
+  $("#loginBtn").textContent = "Войти";
+  $("#keyFallback").classList.toggle(
+    "hidden",
+    !(state.mode === "password" && state.loginMode === "password"),
+  );
+  $("#passwordFallback").classList.toggle(
+    "hidden",
+    !(state.mode === "password" && state.loginMode === "key"),
+  );
+
   const box = $("#loginError");
   if (error) { box.textContent = error; box.classList.remove("hidden"); }
   else box.classList.add("hidden");
+  setTimeout(() => $("#loginCredential")?.focus(), 30);
 }
 
 function showApp() {
   $("#loginScreen").classList.add("hidden");
   $("#app").classList.remove("hidden");
+  setModeBadge();
+}
+
+async function logout() {
+  state.credential = "";
+  sessionStorage.removeItem(STORE_KEY);
+  sessionStorage.removeItem(STORE_TOKEN);
+  await refreshAuthStatus();
+  closeModal();
+  if (state.mode === "open") {
+    showApp();
+    await loadAll();
+    return;
+  }
+  showLogin(state.mode === "password" ? "password" : "key", "Сессия завершена. Войдите снова.");
 }
 
 async function login(event) {
   event.preventDefault();
-  const key = $("#adminKey").value.trim();
-  if (!key) return;
-  state.key = key;
+  const value = $("#loginCredential").value.trim();
+  if (!value) return;
+
+  const btn = $("#loginBtn");
+  btn.disabled = true;
+  btn.textContent = "Проверяю…";
+
   try {
-    await request("/api/stats", {}, { noLogout: true });
-    sessionStorage.setItem("r3links_admin_key", key);
-    showApp();
-    await loadAll();
+    if (state.loginMode === "key") {
+      state.credential = value;
+      try {
+        await request("/api/stats", {}, { noLogout: true });
+      } catch (error) {
+        state.credential = "";
+        throw error;
+      }
+      sessionStorage.setItem(STORE_KEY, value);
+      sessionStorage.removeItem(STORE_TOKEN);
+      await refreshAuthStatus();
+      showApp();
+      await loadAll();
+    } else {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: value }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new ApiError(data?.message || "Неверный пароль", response.status, data);
+      }
+      if (data.mode === "open") {
+        state.mode = "open";
+        state.credential = "";
+        sessionStorage.removeItem(STORE_KEY);
+        sessionStorage.removeItem(STORE_TOKEN);
+        showApp();
+        await loadAll();
+        return;
+      }
+      state.credential = data.token;
+      sessionStorage.setItem(STORE_TOKEN, data.token);
+      sessionStorage.removeItem(STORE_KEY);
+      await refreshAuthStatus();
+      showApp();
+      await loadAll();
+    }
   } catch (error) {
-    state.key = "";
-    showLogin(error.status === 401 ? "Неверный админ-ключ" : "Не удалось подключиться: " + error.message);
+    state.credential = "";
+    showLogin(
+      state.loginMode,
+      error.status === 401
+        ? (state.loginMode === "password" ? "Неверный пароль" : "Неверный админ-ключ")
+        : "Не удалось войти: " + error.message,
+    );
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Войти";
   }
 }
 
@@ -817,7 +997,8 @@ async function showQr(id, slug, shortUrlOverride) {
       <a class="btn btn-primary" id="qrDownload" download="${esc(slug)}.svg" href="#">Скачать SVG</a>
     </div>`, true);
   try {
-    const res = await fetch(`/api/links/${encodeURIComponent(id)}/qr.svg`, { headers: { Authorization: "Bearer " + state.key } });
+    const headers = state.credential ? { Authorization: "Bearer " + state.credential } : {};
+    const res = await fetch(`/api/links/${encodeURIComponent(id)}/qr.svg`, { headers });
     if (!res.ok) throw new Error("Не удалось получить QR-код");
     const blob = await res.blob();
     state.qrUrl = URL.createObjectURL(blob);
@@ -952,10 +1133,166 @@ async function deleteLink(id) {
   }
 }
 
+async function openAccessSettings() {
+  try {
+    const settings = await request("/api/settings/auth");
+    renderAccessSettings(settings);
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function syncAccessMode(mode) {
+  document.querySelectorAll(".access-option").forEach((option) => {
+    const input = option.querySelector("input");
+    option.classList.toggle("selected", input?.value === mode);
+  });
+  $("#passwordFields").classList.toggle("hidden", mode !== "password");
+  $("#openAccessWarning").classList.toggle("hidden", mode !== "open");
+  $("#keyAccessWarning").classList.toggle("hidden", mode !== "key");
+}
+
+function renderAccessSettings(settings) {
+  const mode = settings.mode;
+  openModal(`
+    ${modalHead("Доступ в админку", "Кто может управлять ссылками")}
+    <form id="accessForm">
+      <div class="access-options">
+        <label class="access-option">
+          <input type="radio" name="accessMode" value="password" ${mode === "password" ? "checked" : ""}>
+          <span>
+            <span class="option-title">По паролю</span>
+            <span class="option-text">Вход по паролю, который можно задать и изменить здесь.</span>
+          </span>
+        </label>
+        <label class="access-option">
+          <input type="radio" name="accessMode" value="open" ${mode === "open" ? "checked" : ""}>
+          <span>
+            <span class="option-title">Без пароля</span>
+            <span class="option-text">Любой, кто знает адрес /admin, получит полный доступ к ссылкам.</span>
+          </span>
+        </label>
+        <label class="access-option">
+          <input type="radio" name="accessMode" value="key" ${mode === "key" ? "checked" : ""}>
+          <span>
+            <span class="option-title">Ключ Cloudflare</span>
+            <span class="option-text">Вход по ADMIN_KEY из секретов Worker.</span>
+          </span>
+        </label>
+      </div>
+
+      <div id="passwordFields" class="${mode === "password" ? "" : "hidden"}">
+        <div class="field">
+          <label for="newPassword">${settings.hasPassword ? "Новый пароль" : "Пароль"}</label>
+          <input id="newPassword" type="password" autocomplete="new-password" maxlength="128"
+                 placeholder="${settings.hasPassword ? "оставьте пустым, чтобы не менять" : "минимум 8 символов"}">
+        </div>
+        <div class="field">
+          <label for="confirmPassword">Повторите пароль</label>
+          <input id="confirmPassword" type="password" autocomplete="new-password" placeholder="ещё раз" maxlength="128">
+        </div>
+        ${settings.hasPassword ? '<div class="settings-note">Пароль уже задан. Пустые поля сохранят текущий.</div>' : ""}
+      </div>
+
+      <div id="openAccessWarning" class="access-warning ${mode === "open" ? "" : "hidden"}">
+        При открытом доступе любой посетитель <span class="mono">/admin</span> сможет создавать,
+        менять и удалять ссылки. Включайте, только если это действительно нужно.
+      </div>
+      <div id="keyAccessWarning" class="access-warning ${mode === "key" ? "" : "hidden"}">
+        Понадобится <span class="mono">ADMIN_KEY</span>. Пароль перестанет действовать, но останется сохранённым.
+      </div>
+
+      <div class="settings-note">
+        Резервный ключ Cloudflare (<span class="mono">ADMIN_KEY</span>) работает в любом режиме.
+        Если забыть пароль, войти можно по нему.
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" data-close>Отмена</button>
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+      </div>
+    </form>`);
+
+  syncAccessMode(mode);
+  $("#accessForm").addEventListener("change", (event) => {
+    if (event.target.name === "accessMode") syncAccessMode(event.target.value);
+  });
+  $("#accessForm").addEventListener("submit", (event) => saveAccessSettings(event, settings));
+}
+
+async function saveAccessSettings(event, settings) {
+  event.preventDefault();
+  const selected = document.querySelector('input[name="accessMode"]:checked');
+  if (!selected) return;
+  const mode = selected.value;
+  const body = { mode };
+
+  if (mode === "password") {
+    const first = $("#newPassword").value;
+    const second = $("#confirmPassword").value;
+    if (first || second) {
+      if (first.length < 8) return toast("Пароль должен быть не короче 8 символов", "error");
+      if (first !== second) return toast("Пароли не совпадают", "error");
+      body.password = first;
+    } else if (!settings.hasPassword) {
+      return toast("Задайте пароль", "error");
+    }
+  }
+
+  if (mode === "open" && !confirm("Включить открытый доступ? Любой, кто знает адрес /admin, сможет управлять ссылками.")) {
+    return;
+  }
+  if (mode === "key" && !confirm("Включить вход по ключу Cloudflare? Понадобится ADMIN_KEY.")) {
+    return;
+  }
+
+  try {
+    const data = await request("/api/settings/auth", {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+
+    state.mode = data.mode;
+    state.hasPassword = Boolean(data.hasPassword);
+    setModeBadge();
+
+    if (data.token) {
+      state.credential = data.token;
+      sessionStorage.setItem(STORE_TOKEN, data.token);
+      sessionStorage.removeItem(STORE_KEY);
+    }
+    if (data.mode === "open") {
+      state.credential = "";
+      sessionStorage.removeItem(STORE_TOKEN);
+      sessionStorage.removeItem(STORE_KEY);
+    }
+
+    closeModal();
+
+    if (data.mode === "key") {
+      state.credential = "";
+      sessionStorage.removeItem(STORE_TOKEN);
+      sessionStorage.removeItem(STORE_KEY);
+      showLogin("key");
+      return;
+    }
+
+    showApp();
+    toast(data.mode === "open" ? "Открытый доступ включён" : "Доступ по паролю сохранён");
+    await loadAll();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
 /* ---------- Events ---------- */
 $("#loginForm").addEventListener("submit", login);
 $("#logoutBtn").addEventListener("click", logout);
 $("#refreshBtn").addEventListener("click", () => loadAll());
+$("#accessBtn").addEventListener("click", openAccessSettings);
+$("#openWarningSettings").addEventListener("click", openAccessSettings);
+$("#keyFallback").addEventListener("click", () => showLogin("key"));
+$("#passwordFallback").addEventListener("click", () => showLogin("password"));
 $("#createForm").addEventListener("submit", createLink);
 
 let searchTimer = 0;
@@ -1026,15 +1363,44 @@ document.addEventListener("click", (event) => {
 });
 
 /* ---------- Boot ---------- */
-if (state.key) {
-  showApp();
-  loadAll().catch((error) => {
-    if (error.status === 401) showLogin("Сессия истекла. Введите ключ снова.");
-    else { showApp(); toast(error.message, "error"); }
-  });
-} else {
-  showLogin();
+async function boot() {
+  await refreshAuthStatus();
+
+  if (state.mode === "open") {
+    state.credential = "";
+    sessionStorage.removeItem(STORE_KEY);
+    sessionStorage.removeItem(STORE_TOKEN);
+    showApp();
+    try {
+      await loadAll();
+    } catch (error) {
+      toast(error.message, "error");
+    }
+    return;
+  }
+
+  const candidates = [
+    { value: sessionStorage.getItem(STORE_TOKEN), store: STORE_TOKEN },
+    { value: sessionStorage.getItem(STORE_KEY), store: STORE_KEY },
+  ].filter((candidate) => candidate.value);
+
+  for (const candidate of candidates) {
+    state.credential = candidate.value;
+    try {
+      await request("/api/stats", {}, { noLogout: true });
+      showApp();
+      await loadAll();
+      return;
+    } catch {
+      sessionStorage.removeItem(candidate.store);
+    }
+  }
+
+  state.credential = "";
+  showLogin(state.mode === "password" ? "password" : "key");
 }
+
+boot();
 </script>
 </body>
 </html>

@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import adminHtml from "./admin.html";
 import { api } from "./api";
+import { publicAuth } from "./auth-routes";
 import { getLinkBySlug, linkStatus, recordClick } from "./links";
 import { createUnlockToken, unlockCookieName, verifyPassword, verifyUnlockToken } from "./passwords";
 import { errorPage, FAVICON_SVG, passwordPage } from "./pages";
@@ -62,6 +63,7 @@ app.get("/robots.txt", () =>
   }),
 );
 
+app.route("/api", publicAuth);
 app.route("/api", api);
 
 async function findBySlug(db: D1Database, rawSlug: string): Promise<LinkRow | null> {

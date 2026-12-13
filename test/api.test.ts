@@ -33,6 +33,7 @@ beforeEach(async () => {
   await testEnv.DB.batch([
     testEnv.DB.prepare("DELETE FROM clicks"),
     testEnv.DB.prepare("DELETE FROM links"),
+    testEnv.DB.prepare("DELETE FROM settings"),
   ]);
 });
 
@@ -302,5 +303,156 @@ describe("управление", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("image/svg+xml");
     expect(await response.text()).toContain("<svg");
+  });
+});
+
+async function setAuth(
+  body: Record<string, unknown>,
+  token = "test-admin-key",
+) {
+  return jsonRequest("/api/settings/auth", {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+async function login(password: string) {
+  return jsonRequest("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+}
+
+describe("режимы доступа в админку", () => {
+  it("по умолчанию требует ключ", async () => {
+    const { response, data } = await jsonRequest("/api/auth/status");
+    expect(response.status).toBe(200);
+    expect(data).toEqual({ mode: "key", hasPassword: false });
+  });
+
+  it("включает вход по паролю и принимает сессионный токен", async () => {
+    const changed = await setAuth({ mode: "password", password: "super-secret" });
+    expect(changed.response.status).toBe(200);
+    expect(changed.data.mode).toBe("password");
+    expect(changed.data.hasPassword).toBe(true);
+    expect(typeof changed.data.token).toBe("string");
+
+    const token = changed.data.token as string;
+    const status = await jsonRequest("/api/auth/status");
+    expect(status.data).toEqual({ mode: "password", hasPassword: true });
+
+    const noAuth = await jsonRequest("/api/links");
+    expect(noAuth.response.status).toBe(401);
+
+    const withToken = await jsonRequest("/api/links", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(withToken.response.status).toBe(200);
+
+    const withKey = await jsonRequest("/api/links", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(withKey.response.status).toBe(200);
+
+    const settings = await jsonRequest("/api/settings/auth", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(settings.response.status).toBe(200);
+    expect(settings.data.passwordHash).toBeUndefined();
+    expect(settings.data.hasPassword).toBe(true);
+  });
+
+  it("проверяет пароль при входе", async () => {
+    await setAuth({ mode: "password", password: "super-secret" });
+
+    const wrong = await login("wrong-password");
+    expect(wrong.response.status).toBe(401);
+
+    const right = await login("super-secret");
+    expect(right.response.status).toBe(200);
+    expect(right.data.mode).toBe("password");
+    expect(typeof right.data.token).toBe("string");
+  });
+
+  it("смена пароля инвалидирует старые токены", async () => {
+    const first = await setAuth({ mode: "password", password: "first-secret" });
+    const firstToken = first.data.token as string;
+
+    const changed = await setAuth({ mode: "password", password: "second-secret" }, firstToken);
+    expect(changed.response.status).toBe(200);
+    const secondToken = changed.data.token as string;
+    expect(secondToken).not.toBe(firstToken);
+
+    const oldToken = await jsonRequest("/api/links", {
+      headers: { Authorization: `Bearer ${firstToken}` },
+    });
+    expect(oldToken.response.status).toBe(401);
+
+    const newToken = await jsonRequest("/api/links", {
+      headers: { Authorization: `Bearer ${secondToken}` },
+    });
+    expect(newToken.response.status).toBe(200);
+
+    expect((await login("first-secret")).response.status).toBe(401);
+    expect((await login("second-secret")).response.status).toBe(200);
+  });
+
+  it("открытый доступ разрешает работу без авторизации", async () => {
+    const opened = await setAuth({ mode: "open" });
+    expect(opened.response.status).toBe(200);
+    expect(opened.data.mode).toBe("open");
+    expect(opened.data.token).toBeNull();
+
+    const status = await jsonRequest("/api/auth/status");
+    expect(status.data.mode).toBe("open");
+
+    const list = await jsonRequest("/api/links");
+    expect(list.response.status).toBe(200);
+
+    const created = await jsonRequest("/api/links", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.com/open", slug: "open-link" }),
+    });
+    expect(created.response.status).toBe(201);
+
+    const locked = await jsonRequest("/api/settings/auth", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "key" }),
+    });
+    expect(locked.response.status).toBe(200);
+
+    const noAuth = await jsonRequest("/api/links");
+    expect(noAuth.response.status).toBe(401);
+
+    const withKey = await jsonRequest("/api/links", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(withKey.response.status).toBe(200);
+  });
+
+  it("не даёт включить пароль без пароля и слишком короткий пароль", async () => {
+    const noPassword = await setAuth({ mode: "password" });
+    expect(noPassword.response.status).toBe(400);
+
+    const short = await setAuth({ mode: "password", password: "short" });
+    expect(short.response.status).toBe(400);
+  });
+
+  it("резервный ключ работает в режиме пароля и открытого доступа", async () => {
+    await setAuth({ mode: "password", password: "super-secret" });
+    const keyList = await jsonRequest("/api/links", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(keyList.response.status).toBe(200);
+
+    await setAuth({ mode: "open" });
+    const keySettings = await jsonRequest("/api/settings/auth", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(keySettings.response.status).toBe(200);
   });
 });

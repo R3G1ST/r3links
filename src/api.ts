@@ -1,7 +1,7 @@
 import { Hono } from "hono";
-import type { Context } from "hono";
 import { renderSVG } from "uqr";
 import { requireAdmin } from "./auth";
+import { badRequest as bad, readJson } from "./http";
 import {
   getLinkById,
   getLinkBySlug,
@@ -14,6 +14,8 @@ import {
   validateTargetUrl,
 } from "./links";
 import { hashPassword } from "./passwords";
+import { createSessionToken } from "./session";
+import { getAuthSettings, updateAuthSettings } from "./settings";
 import { generateSlug, normalizeSlug, validateSlug } from "./slugs";
 import type { Env, LinkRow, LinkSummary } from "./types";
 import { clampInt, iso } from "./utils";
@@ -21,21 +23,6 @@ import { clampInt, iso } from "./utils";
 export const api = new Hono<{ Bindings: Env }>();
 
 api.use("*", requireAdmin);
-
-function bad(c: Context<{ Bindings: Env }>, message: string, field?: string) {
-  return c.json({ error: "validation", message, field }, 400);
-}
-
-async function readJson(c: Context<{ Bindings: Env }>): Promise<Record<string, unknown> | null> {
-  try {
-    const body = await c.req.json<unknown>();
-    return body && typeof body === "object" && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 async function scalar(
   db: D1Database,
@@ -73,6 +60,75 @@ export async function overallStats(db: D1Database): Promise<LinkSummary> {
 
 api.get("/stats", async (c) => {
   return c.json(await overallStats(c.env.DB));
+});
+
+api.get("/settings/auth", async (c) => {
+  const settings = await getAuthSettings(c.env.DB);
+  c.header("Cache-Control", "no-store");
+  return c.json({
+    mode: settings.mode,
+    hasPassword: Boolean(settings.passwordHash),
+    passwordUpdatedAt: iso(settings.passwordUpdatedAt),
+    version: settings.version,
+  });
+});
+
+api.patch("/settings/auth", async (c) => {
+  const body = await readJson(c);
+  if (!body) return bad(c, "Тело запроса должно быть JSON-объектом");
+
+  const mode = body.mode;
+  if (mode !== "key" && mode !== "password" && mode !== "open") {
+    return bad(c, "Некорректный режим доступа", "mode");
+  }
+
+  const current = await getAuthSettings(c.env.DB);
+  let passwordHash = current.passwordHash;
+  let passwordUpdatedAt = current.passwordUpdatedAt;
+
+  if ("password" in body) {
+    if (body.password !== null && typeof body.password !== "string") {
+      return bad(c, "Пароль должен быть строкой", "password");
+    }
+    if (typeof body.password === "string" && body.password.length > 0) {
+      if (body.password.length < 8) {
+        return bad(c, "Пароль должен содержать минимум 8 символов", "password");
+      }
+      if (body.password.length > 128) {
+        return bad(c, "Пароль слишком длинный (максимум 128 символов)", "password");
+      }
+      passwordHash = await hashPassword(body.password);
+      passwordUpdatedAt = Date.now();
+    }
+  }
+
+  if (mode === "password" && !passwordHash) {
+    return bad(c, "Задайте пароль для входа", "password");
+  }
+
+  const updated = await updateAuthSettings(c.env.DB, {
+    mode,
+    passwordHash,
+    passwordUpdatedAt,
+  });
+
+  let token: string | null = null;
+  let expiresAt: string | null = null;
+  if (mode === "password") {
+    const session = await createSessionToken(c.env.ADMIN_KEY, updated.version);
+    token = session.token;
+    expiresAt = iso(session.expiresAt);
+  }
+
+  c.header("Cache-Control", "no-store");
+  return c.json({
+    mode: updated.mode,
+    hasPassword: Boolean(updated.passwordHash),
+    passwordUpdatedAt: iso(updated.passwordUpdatedAt),
+    version: updated.version,
+    token,
+    expiresAt,
+  });
 });
 
 api.get("/links", async (c) => {
