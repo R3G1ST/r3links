@@ -28,11 +28,16 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           cd store-global
-          npx --yes wrangler@4 d1 list --json > /tmp/d1.json
-          id=$(jq -r '.[] | select(.name=="r3-index") | .uuid' /tmp/d1.json | head -1)
+          acc="$CLOUDFLARE_ACCOUNT_ID"
+          tok="$CLOUDFLARE_API_TOKEN"
+          curl -sS -H "Authorization: Bearer $tok" \
+            "https://api.cloudflare.com/client/v4/accounts/$acc/d1/database" > /tmp/d1.json
+          id=$(jq -r '.result[] | select(.name=="r3-index") | .uuid' /tmp/d1.json | head -1)
           if [ -z "$id" ] || [ "$id" = "null" ]; then
-            npx --yes wrangler@4 d1 create r3-index --json > /tmp/new.json
-            id=$(jq -r '.uuid // .id' /tmp/new.json)
+            curl -sS -X POST -H "Authorization: Bearer $tok" -H "content-type: application/json" \
+              -d '{"name":"r3-index"}' \
+              "https://api.cloudflare.com/client/v4/accounts/$acc/d1/database" > /tmp/new.json
+            id=$(jq -r '.result.uuid' /tmp/new.json)
           fi
           if [ -z "$id" ] || [ "$id" = "null" ]; then
             echo "Не удалось создать D1"; cat /tmp/d1.json /tmp/new.json; exit 1
