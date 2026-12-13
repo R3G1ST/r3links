@@ -1,0 +1,5 @@
+# Скопируйте в .dev.vars для локальной разработки.
+# Значения не должны попадать в git.
+ADMIN_KEY=dev-admin-key-change-me
+IP_HASH_SECRET=dev-ip-hash-secret-change-me
+UNLOCK_SECRET=dev-unlock-secret-change-me

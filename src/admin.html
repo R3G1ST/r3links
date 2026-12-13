@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R3 Links — админка</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #070a0f;
+  --panel: #0e131b;
+  --panel-2: #121923;
+  --panel-3: #17202c;
+  --border: #222d3c;
+  --border-soft: rgba(255,255,255,.06);
+  --text: #e9eff8;
+  --muted: #8b9bb0;
+  --muted-2: #65758b;
+  --accent: #b6f05a;
+  --accent-ink: #101706;
+  --blue: #74b9ff;
+  --danger: #ff6b6b;
+  --warn: #ffc857;
+  --radius: 16px;
+  --shadow: 0 20px 70px rgba(0,0,0,.45);
+}
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1100px 620px at 8% -12%, rgba(182,240,90,.09), transparent 62%),
+    radial-gradient(900px 520px at 108% 4%, rgba(116,185,255,.09), transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); text-decoration: none; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+/* ---------- Login ---------- */
+.screen { min-height: 100vh; display: grid; place-items: center; padding: 24px 18px; }
+.login-card {
+  width: min(430px, 100%);
+  background: linear-gradient(180deg, rgba(18,25,35,.96), rgba(12,17,24,.96));
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 32px;
+  box-shadow: var(--shadow);
+}
+.brand { display: flex; align-items: center; gap: 11px; }
+.mark {
+  width: 40px; height: 40px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink);
+  font-weight: 900; font-size: 15px; letter-spacing: -.04em;
+  box-shadow: 0 8px 30px rgba(182,240,90,.18);
+}
+.brand-name { font-weight: 800; letter-spacing: -.03em; font-size: 17px; }
+.brand-name span { color: var(--muted); font-weight: 500; }
+.login-card h1 { margin: 28px 0 8px; font-size: 26px; letter-spacing: -.04em; }
+.login-card p { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+.field { margin-bottom: 15px; }
+label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 7px; font-weight: 600; }
+input[type="text"], input[type="url"], input[type="password"], input[type="number"], input[type="datetime-local"], select {
+  width: 100%;
+  padding: 12px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: #0a0f16;
+  color: var(--text);
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+input:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(182,240,90,.12);
+}
+input::placeholder { color: #526176; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 11px 15px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 14px;
+  transition: background .15s, border-color .15s, transform .05s;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--panel-3); border-color: #2c3a4c; }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { background: #c4fa70; border-color: #c4fa70; }
+.btn-ghost { background: transparent; }
+.btn-danger { color: #ffb4b4; border-color: rgba(255,107,107,.35); }
+.btn-danger:hover { background: rgba(255,107,107,.1); }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.alert {
+  padding: 11px 13px; border-radius: 10px; font-size: 13.5px;
+  border: 1px solid rgba(255,107,107,.35);
+  background: rgba(255,107,107,.08);
+  color: #ffb3b3;
+  margin-bottom: 14px;
+}
+.hint { margin-top: 16px; color: var(--muted-2); font-size: 12px; line-height: 1.5; }
+
+/* ---------- App shell ---------- */
+.topbar {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 22px 22px 12px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.topbar .brand { margin-right: auto; }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat {
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(14,19,27,.7);
+  font-size: 12px;
+  color: var(--muted);
+  display: flex; gap: 7px; align-items: baseline;
+}
+.stat b { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.top-actions { display: flex; gap: 8px; }
+
+.layout {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 10px 22px 60px;
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.card {
+  background: linear-gradient(180deg, rgba(18,25,35,.72), rgba(12,17,24,.72));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 40px rgba(0,0,0,.18);
+}
+.card h2 {
+  margin: 0;
+  font-size: 15px;
+  letter-spacing: -.01em;
+}
+.create-card { padding: 20px; position: sticky; top: 16px; }
+.create-card h2 { margin-bottom: 16px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.form-grid .full { grid-column: 1 / -1; }
+.list-card { min-width: 0; overflow: hidden; }
+.list-head {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.toolbar { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.search-wrap { position: relative; }
+.search-wrap input { padding-left: 34px; width: 220px; }
+.search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted-2); }
+.toolbar select { width: auto; padding: 9px 32px 9px 11px; font-size: 13px; }
+
+/* ---------- List ---------- */
+.list { padding: 8px; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.15fr) minmax(170px, 1.7fr) 105px 92px 44px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+.row + .row { border-top: 1px solid var(--border-soft); border-radius: 0; }
+.row:hover { background: rgba(255,255,255,.018); }
+.link-cell { min-width: 0; }
+.short {
+  display: inline-flex; align-items: baseline; gap: 1px;
+  background: none; border: 0; padding: 0; color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14.5px; font-weight: 600;
+  max-width: 100%;
+}
+.short .slash { color: var(--muted-2); }
+.short .slug { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.short:hover .slug { color: var(--accent); }
+.link-sub {
+  margin-top: 3px; font-size: 11.5px; color: var(--muted-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.target-cell { min-width: 0; font-size: 13px; color: var(--muted); }
+.target-cell .host { color: #c7d4e5; }
+.target-cell .path { color: var(--muted-2); }
+.target-cell .inner { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.clicks-cell { font-variant-numeric: tabular-nums; }
+.clicks-cell b { display: block; font-size: 15px; }
+.clicks-cell span { font-size: 11px; color: var(--muted-2); }
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: .01em;
+  border: 1px solid transparent;
+}
+.badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.badge-active { color: #b6f05a; background: rgba(182,240,90,.08); border-color: rgba(182,240,90,.18); }
+.badge-disabled { color: #9aa8ba; background: rgba(154,168,186,.08); border-color: rgba(154,168,186,.16); }
+.badge-expired { color: #ffc857; background: rgba(255,200,87,.08); border-color: rgba(255,200,87,.18); }
+.badge-limit { color: #ff8f8f; background: rgba(255,107,107,.08); border-color: rgba(255,107,107,.18); }
+.badge-password { color: #74b9ff; background: rgba(116,185,255,.08); border-color: rgba(116,185,255,.18); margin-left: 4px; }
+.badge-password::before { display: none; }
+.menu { position: relative; }
+.menu summary {
+  list-style: none; width: 34px; height: 34px; border-radius: 9px;
+  display: grid; place-items: center; color: var(--muted);
+  border: 1px solid transparent; cursor: pointer; user-select: none;
+}
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary:hover, .menu[open] summary { background: var(--panel-2); border-color: var(--border); color: var(--text); }
+.menu-pop {
+  position: absolute; right: 0; top: 40px; z-index: 20;
+  min-width: 168px; padding: 5px;
+  background: #101722; border: 1px solid var(--border);
+  border-radius: 11px; box-shadow: 0 16px 50px rgba(0,0,0,.55);
+}
+.menu-pop button {
+  display: block; width: 100%; text-align: left;
+  padding: 8px 10px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--text); font-size: 13px;
+}
+.menu-pop button:hover { background: var(--panel-3); }
+.menu-pop button.danger { color: #ff9d9d; }
+.menu-pop button.danger:hover { background: rgba(255,107,107,.1); }
+.empty { padding: 46px 20px; text-align: center; color: var(--muted); }
+.empty b { display: block; color: var(--text); margin-bottom: 6px; }
+.pager {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 13px 18px; border-top: 1px solid var(--border-soft);
+  color: var(--muted); font-size: 12.5px;
+}
+.pager-btns { display: flex; gap: 7px; }
+.pager-btns .btn { padding: 7px 11px; font-size: 12.5px; }
+
+/* ---------- Created result ---------- */
+.created {
+  margin-top: 16px; padding: 13px;
+  border: 1px solid rgba(182,240,90,.25);
+  background: rgba(182,240,90,.06);
+  border-radius: 12px;
+}
+.created-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px; }
+.created-link {
+  display: block; word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px; color: var(--accent); margin-bottom: 10px;
+}
+.created-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.created-actions .btn { padding: 7px 10px; font-size: 12.5px; }
+
+/* ---------- Modal ---------- */
+.modal {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(3,6,10,.72); backdrop-filter: blur(5px);
+}
+.modal-card {
+  width: min(720px, 100%);
+  max-height: min(88vh, 900px);
+  overflow: auto;
+  background: #0d131c;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 24px;
+}
+.modal-card.narrow { width: min(460px, 100%); }
+.modal-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+.modal-head h3 { margin: 0; font-size: 19px; letter-spacing: -.03em; }
+.modal-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.modal-close {
+  margin-left: auto; width: 34px; height: 34px; flex: none;
+  border-radius: 9px; border: 1px solid var(--border);
+  background: var(--panel-2); color: var(--muted); font-size: 18px;
+}
+.modal-close:hover { color: var(--text); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+
+/* ---------- Stats ---------- */
+.stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 20px; }
+.stat-box { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 11px; }
+.stat-box b { display: block; font-size: 19px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.stat-box span { font-size: 11px; color: var(--muted); }
+.stats-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.stats-cols h4 { margin: 0 0 10px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.bars { display: grid; gap: 8px; }
+.bar-row { display: grid; grid-template-columns: minmax(70px, 110px) 1fr 44px; gap: 9px; align-items: center; font-size: 12.5px; }
+.bar-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.bar { height: 7px; background: #0a0f16; border-radius: 999px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, #7bbd3c, var(--accent)); border-radius: inherit; }
+.bar-row b { text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.table-wrap { overflow: auto; border: 1px solid var(--border-soft); border-radius: 11px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; background: rgba(255,255,255,.018); }
+tr:last-child td { border-bottom: 0; }
+td.wrap { white-space: normal; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.ua { color: var(--muted-2); max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- QR ---------- */
+.qr-wrap {
+  display: grid; place-items: center;
+  background: #fff; border-radius: 14px; padding: 18px;
+  width: fit-content; margin: 0 auto;
+}
+.qr-wrap img { width: 260px; height: 260px; image-rendering: pixelated; display: block; }
+.qr-url {
+  margin: 16px auto 0; text-align: center; word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px; color: var(--muted);
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  z-index: 200; padding: 11px 16px; border-radius: 11px;
+  background: #e9eff8; color: #0b1017; font-weight: 650; font-size: 13.5px;
+  box-shadow: 0 18px 60px rgba(0,0,0,.45);
+  animation: toast-in .16s ease-out;
+}
+.toast.error { background: #ffd7d7; color: #3d0b0b; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+.skeleton { height: 62px; margin: 8px; border-radius: 12px; background: linear-gradient(90deg, #0e141d, #16202c, #0e141d); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+@media (max-width: 1020px) {
+  .layout { grid-template-columns: 1fr; }
+  .create-card { position: static; }
+  .stat-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 760px) {
+  .topbar { padding: 16px 14px 8px; }
+  .layout { padding: 8px 14px 40px; }
+  .stats { order: 3; width: 100%; }
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "link actions" "target target" "meta meta";
+    gap: 6px 10px;
+    padding: 13px 10px;
+  }
+  .link-cell { grid-area: link; }
+  .target-cell { grid-area: target; }
+  .status-cell, .clicks-cell { grid-area: meta; display: inline-flex; align-items: center; gap: 8px; }
+  .actions-cell { grid-area: actions; }
+  .clicks-cell { margin-left: 10px; }
+  .clicks-cell b, .clicks-cell span { display: inline; }
+  .list-head { align-items: stretch; }
+  .toolbar { margin-left: 0; width: 100%; }
+  .search-wrap, .search-wrap input { width: 100%; }
+  .toolbar select { flex: 1; }
+  .stats-cols { grid-template-columns: 1fr; }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-grid { grid-template-columns: 1fr; }
+  .qr-wrap img { width: 220px; height: 220px; }
+  .modal-card { padding: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="screen">
+  <div class="login-card">
+    <div class="brand">
+      <div class="mark">R3</div>
+      <div class="brand-name">R3 <span>Links</span></div>
+    </div>
+    <h1>Вход в админку</h1>
+    <p>Введите админ-ключ Cloudflare Worker, чтобы управлять ссылками и смотреть статистику.</p>
+    <div id="loginError" class="alert hidden"></div>
+    <form id="loginForm">
+      <div class="field">
+        <label for="adminKey">Админ-ключ</label>
+        <input id="adminKey" type="password" autocomplete="current-password" placeholder="Вставьте ключ" required>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Войти</button>
+    </form>
+    <div class="hint">Ключ хранится только в этой вкладке (sessionStorage) и отправляется лишь на этот Worker. После закрытия вкладки его нужно ввести снова.</div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">R3</div>
+      <div class="brand-name">R3 <span>Links</span></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="refreshBtn" type="button">Обновить</button>
+      <button class="btn btn-ghost" id="logoutBtn" type="button">Выйти</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card create-card">
+      <h2>Новая ссылка</h2>
+      <form id="createForm" autocomplete="off">
+        <div class="field">
+          <label for="url">Куда ведёт</label>
+          <input id="url" name="url" type="url" placeholder="https://reload23.ru/" required>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="slug">Свой слаг</label>
+            <input id="slug" name="slug" type="text" placeholder="например, download" maxlength="32">
+          </div>
+          <div class="field">
+            <label for="note">Заметка</label>
+            <input id="note" name="note" type="text" placeholder="для себя" maxlength="200">
+          </div>
+          <div class="field">
+            <label for="expiresAt">Действует до</label>
+            <input id="expiresAt" name="expiresAt" type="datetime-local">
+          </div>
+          <div class="field">
+            <label for="maxClicks">Лимит переходов</label>
+            <input id="maxClicks" name="maxClicks" type="number" min="1" max="1000000" placeholder="без лимита">
+          </div>
+          <div class="field full">
+            <label for="password">Пароль (необязательно)</label>
+            <input id="password" name="password" type="text" placeholder="если ссылка приватная" maxlength="128">
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="createBtn">Создать ссылку</button>
+      </form>
+      <div id="created" class="created hidden"></div>
+    </section>
+
+    <section class="card list-card">
+      <div class="list-head">
+        <h2>Ссылки</h2>
+        <div class="toolbar">
+          <div class="search-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+            <input id="search" type="text" placeholder="Поиск по слагу, URL, заметке">
+          </div>
+          <select id="statusFilter">
+            <option value="">Все статусы</option>
+            <option value="active">Активные</option>
+            <option value="disabled">Выключенные</option>
+            <option value="expired">Истёкшие</option>
+          </select>
+        </div>
+      </div>
+      <div id="list" class="list"></div>
+      <div class="pager">
+        <div id="pagerInfo" class="muted small"></div>
+        <div class="pager-btns">
+          <button class="btn" id="prevBtn" type="button">Назад</button>
+          <button class="btn" id="nextBtn" type="button">Вперёд</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modalRoot" class="modal hidden"></div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const $ = (selector, root = document) => root.querySelector(selector);
+const state = {
+  key: sessionStorage.getItem("r3links_admin_key") || "",
+  items: [],
+  total: 0,
+  limit: 20,
+  offset: 0,
+  q: "",
+  status: "",
+  stats: null,
+  qrUrl: null,
+};
+
+class ApiError extends Error {
+  constructor(message, status, data) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[ch]));
+
+const fmtNumber = (n) => new Intl.NumberFormat("ru-RU").format(Number(n) || 0);
+const fmtDate = (value) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
+};
+const fmtShortDate = (value) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" }).format(d);
+};
+const toLocalInput = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const fromLocalInput = (value) => value ? new Date(value).toISOString() : null;
+
+function toast(message, kind = "ok") {
+  const el = $("#toast");
+  el.textContent = message;
+  el.className = "toast" + (kind === "error" ? " error" : "");
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => el.classList.add("hidden"), 3200);
+}
+
+async function request(path, options = {}, opts = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (state.key) headers.Authorization = "Bearer " + state.key;
+  if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { ...options, headers });
+  if (res.status === 401 && !opts.noLogout) {
+    logout();
+    throw new ApiError("Неверный админ-ключ", 401, null);
+  }
+  let data = null;
+  const type = res.headers.get("content-type") || "";
+  if (type.includes("application/json")) {
+    data = await res.json().catch(() => null);
+  } else {
+    data = await res.text().catch(() => null);
+  }
+  if (!res.ok) {
+    const message = (data && (data.message || data.error)) || ("Ошибка " + res.status);
+    throw new ApiError(message, res.status, data);
+  }
+  return data;
+}
+
+function logout() {
+  state.key = "";
+  sessionStorage.removeItem("r3links_admin_key");
+  $("#app").classList.add("hidden");
+  $("#loginScreen").classList.remove("hidden");
+  $("#adminKey").value = "";
+  closeModal();
+}
+
+function showLogin(error) {
+  $("#app").classList.add("hidden");
+  $("#loginScreen").classList.remove("hidden");
+  const box = $("#loginError");
+  if (error) { box.textContent = error; box.classList.remove("hidden"); }
+  else box.classList.add("hidden");
+}
+
+function showApp() {
+  $("#loginScreen").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+}
+
+async function login(event) {
+  event.preventDefault();
+  const key = $("#adminKey").value.trim();
+  if (!key) return;
+  state.key = key;
+  try {
+    await request("/api/stats", {}, { noLogout: true });
+    sessionStorage.setItem("r3links_admin_key", key);
+    showApp();
+    await loadAll();
+  } catch (error) {
+    state.key = "";
+    showLogin(error.status === 401 ? "Неверный админ-ключ" : "Не удалось подключиться: " + error.message);
+  }
+}
+
+function renderStats() {
+  const s = state.stats;
+  if (!s) return;
+  const parts = [
+    ["Ссылок", s.links],
+    ["Активных", s.active],
+    ["Переходов", s.clicks],
+    ["Сегодня", s.clicksToday],
+  ];
+  $("#stats").innerHTML = parts.map(([label, value]) => (
+    `<div class="stat">${esc(label)} <b>${fmtNumber(value)}</b></div>`
+  )).join("");
+}
+
+async function loadStats() {
+  state.stats = await request("/api/stats");
+  renderStats();
+}
+
+function statusMeta(status) {
+  switch (status) {
+    case "active": return { label: "активна", cls: "badge-active" };
+    case "disabled": return { label: "выключена", cls: "badge-disabled" };
+    case "expired": return { label: "истекла", cls: "badge-expired" };
+    case "limit": return { label: "лимит", cls: "badge-limit" };
+    default: return { label: status || "—", cls: "badge-disabled" };
+  }
+}
+
+function targetParts(url) {
+  try {
+    const u = new URL(url);
+    return { host: u.host, path: (u.pathname === "/" ? "" : u.pathname) + u.search };
+  } catch {
+    return { host: url, path: "" };
+  }
+}
+
+function linkSubline(link) {
+  if (link.note) return link.note;
+  if (link.expiresAt) return "до " + fmtDate(link.expiresAt);
+  return "создана " + fmtShortDate(link.createdAt);
+}
+
+function renderLinks() {
+  const list = $("#list");
+  if (!state.items.length) {
+    list.innerHTML = `<div class="empty"><b>${state.q || state.status ? "Ничего не найдено" : "Ссылок пока нет"}</b>${state.q || state.status ? "Попробуйте изменить фильтры." : "Создайте первую ссылку в форме слева."}</div>`;
+  } else {
+    list.innerHTML = state.items.map((link) => {
+      const meta = statusMeta(link.status);
+      const target = targetParts(link.url);
+      const toggleLabel = link.active ? "Выключить" : "Включить";
+      const password = link.hasPassword ? '<span class="badge badge-password">пароль</span>' : "";
+      return `
+        <div class="row" data-id="${esc(link.id)}">
+          <div class="cell link-cell">
+            <button class="short" data-action="copy" data-copy="${esc(link.shortUrl)}" title="Скопировать ${esc(link.shortUrl)}">
+              <span class="slash">/</span><span class="slug">${esc(link.slug)}</span>
+            </button>
+            <div class="link-sub">${esc(linkSubline(link))}</div>
+          </div>
+          <div class="cell target-cell" title="${esc(link.url)}">
+            <span class="inner"><span class="host">${esc(target.host)}</span><span class="path">${esc(target.path)}</span></span>
+          </div>
+          <div class="cell status-cell"><span class="badge ${meta.cls}">${esc(meta.label)}</span>${password}</div>
+          <div class="cell clicks-cell"><b>${fmtNumber(link.clicks)}</b><span>${link.clicks === 1 ? "переход" : "переходов"}</span></div>
+          <div class="cell actions-cell">
+            <details class="menu">
+              <summary aria-label="Действия">⋯</summary>
+              <div class="menu-pop">
+                <button type="button" data-action="qr">QR-код</button>
+                <button type="button" data-action="stats">Статистика</button>
+                <button type="button" data-action="edit">Изменить</button>
+                <button type="button" data-action="toggle">${toggleLabel}</button>
+                <button type="button" data-action="delete" class="danger">Удалить</button>
+              </div>
+            </details>
+          </div>
+        </div>`;
+    }).join("");
+  }
+  const from = state.total === 0 ? 0 : state.offset + 1;
+  const to = Math.min(state.offset + state.items.length, state.total);
+  $("#pagerInfo").textContent = `Показано ${from}–${to} из ${fmtNumber(state.total)}`;
+  $("#prevBtn").disabled = state.offset <= 0;
+  $("#nextBtn").disabled = state.offset + state.limit >= state.total;
+}
+
+async function loadLinks() {
+  const params = new URLSearchParams();
+  params.set("limit", state.limit);
+  params.set("offset", state.offset);
+  if (state.q) params.set("q", state.q);
+  if (state.status) params.set("status", state.status);
+  const data = await request("/api/links?" + params.toString());
+  state.items = data.items || [];
+  state.total = data.total || 0;
+  renderLinks();
+}
+
+async function loadAll() {
+  $("#list").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+  try {
+    await Promise.all([loadStats(), loadLinks()]);
+  } catch (error) {
+    if (error.status !== 401) toast(error.message, "error");
+  }
+}
+
+function findLink(id) {
+  return state.items.find((item) => item.id === id);
+}
+
+async function createLink(event) {
+  event.preventDefault();
+  const btn = $("#createBtn");
+  const body = {
+    url: $("#url").value.trim(),
+    slug: $("#slug").value.trim() || null,
+    note: $("#note").value.trim(),
+    expiresAt: fromLocalInput($("#expiresAt").value),
+    maxClicks: $("#maxClicks").value ? Number($("#maxClicks").value) : null,
+    password: $("#password").value || null,
+  };
+  btn.disabled = true;
+  btn.textContent = "Создаю…";
+  try {
+    const link = await request("/api/links", { method: "POST", body: JSON.stringify(body) });
+    $("#createForm").reset();
+    showCreated(link);
+    toast("Ссылка создана");
+    state.offset = 0;
+    await Promise.all([loadStats(), loadLinks()]);
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Создать ссылку";
+  }
+}
+
+function showCreated(link) {
+  const box = $("#created");
+  box.innerHTML = `
+    <div class="created-label">Готово</div>
+    <a class="created-link" href="${esc(link.shortUrl)}" target="_blank" rel="noopener">${esc(link.shortUrl)}</a>
+    <div class="created-actions">
+      <button class="btn" type="button" data-created="copy">Скопировать</button>
+      <button class="btn" type="button" data-created="qr">QR-код</button>
+      <button class="btn btn-ghost" type="button" data-created="close">Скрыть</button>
+    </div>`;
+  box.classList.remove("hidden");
+  box.dataset.shortUrl = link.shortUrl;
+  box.dataset.id = link.id;
+  box.dataset.slug = link.slug;
+}
+
+function copyText(text) {
+  const done = () => toast("Скопировано");
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, done) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try { document.execCommand("copy"); done(); } catch { toast("Не удалось скопировать", "error"); }
+  area.remove();
+}
+
+function openModal(html, narrow = false) {
+  const root = $("#modalRoot");
+  root.innerHTML = `<div class="modal-card${narrow ? " narrow" : ""}">${html}</div>`;
+  root.classList.remove("hidden");
+}
+
+function closeModal() {
+  const root = $("#modalRoot");
+  root.classList.add("hidden");
+  root.innerHTML = "";
+  if (state.qrUrl) { URL.revokeObjectURL(state.qrUrl); state.qrUrl = null; }
+}
+
+function modalHead(title, subtitle) {
+  return `<div class="modal-head"><div><h3>${esc(title)}</h3>${subtitle ? `<p>${esc(subtitle)}</p>` : ""}</div><button class="modal-close" type="button" data-close>×</button></div>`;
+}
+
+async function showQr(id, slug) {
+  const link = findLink(id);
+  const shortUrl = link ? link.shortUrl : "";
+  openModal(`
+    ${modalHead("QR-код", "/" + slug)}
+    <div class="qr-wrap"><img id="qrImg" alt="QR-код для /${esc(slug)}"></div>
+    <div class="qr-url" id="qrUrl">${esc(shortUrl)}</div>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-qr-copy>Скопировать ссылку</button>
+      <a class="btn btn-primary" id="qrDownload" download="${esc(slug)}.svg" href="#">Скачать SVG</a>
+    </div>`, true);
+  try {
+    const res = await fetch(`/api/links/${encodeURIComponent(id)}/qr.svg`, { headers: { Authorization: "Bearer " + state.key } });
+    if (!res.ok) throw new Error("Не удалось получить QR-код");
+    const blob = await res.blob();
+    state.qrUrl = URL.createObjectURL(blob);
+    $("#qrImg").src = state.qrUrl;
+    $("#qrDownload").href = state.qrUrl;
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function openEdit(id) {
+  const link = findLink(id);
+  if (!link) return;
+  openModal(`
+    ${modalHead("Изменить ссылку", "/" + link.slug)}
+    <form id="editForm">
+      <div class="field">
+        <label for="editUrl">Куда ведёт</label>
+        <input id="editUrl" type="url" value="${esc(link.url)}" required>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="editSlug">Слаг</label>
+          <input id="editSlug" type="text" value="${esc(link.slug)}" maxlength="32" required>
+        </div>
+        <div class="field">
+          <label for="editNote">Заметка</label>
+          <input id="editNote" type="text" value="${esc(link.note)}" maxlength="200">
+        </div>
+        <div class="field">
+          <label for="editExpires">Действует до</label>
+          <input id="editExpires" type="datetime-local" value="${esc(toLocalInput(link.expiresAt))}">
+        </div>
+        <div class="field">
+          <label for="editMax">Лимит переходов</label>
+          <input id="editMax" type="number" min="1" max="1000000" value="${link.maxClicks ?? ""}" placeholder="без лимита">
+        </div>
+        <div class="field full">
+          <label for="editPassword">${link.hasPassword ? "Новый пароль" : "Пароль"}</label>
+          <input id="editPassword" type="text" placeholder="${link.hasPassword ? "оставьте пустым, чтобы не менять" : "необязательно"}" maxlength="128">
+        </div>
+        ${link.hasPassword ? `<label class="check full"><input id="editClearPassword" type="checkbox"> Убрать пароль</label>` : ""}
+        <label class="check full"><input id="editActive" type="checkbox" ${link.active ? "checked" : ""}> Ссылка включена</label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" data-close>Отмена</button>
+        <button class="btn btn-primary" type="submit">Сохранить</button>
+      </div>
+    </form>`, false);
+
+  $("#editForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const body = {
+      url: $("#editUrl").value.trim(),
+      slug: $("#editSlug").value.trim(),
+      note: $("#editNote").value.trim(),
+      expiresAt: fromLocalInput($("#editExpires").value),
+      maxClicks: $("#editMax").value ? Number($("#editMax").value) : null,
+      active: $("#editActive").checked,
+    };
+    const password = $("#editPassword").value;
+    const clearPassword = $("#editClearPassword")?.checked;
+    if (clearPassword) body.password = null;
+    else if (password) body.password = password;
+    try {
+      await request(`/api/links/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+      closeModal();
+      toast("Сохранено");
+      await Promise.all([loadStats(), loadLinks()]);
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  });
+}
+
+async function openStats(id) {
+  const link = findLink(id);
+  openModal(`${modalHead("Статистика", "/" + (link ? link.slug : ""))}<div id="statsBody" class="muted">Загружаю…</div>`);
+  try {
+    const data = await request(`/api/links/${encodeURIComponent(id)}/clicks?limit=50`);
+    const s = data.summary;
+    const maxCountry = Math.max(1, ...s.countries.map((row) => row.clicks));
+    const maxReferer = Math.max(1, ...s.referers.map((row) => row.clicks));
+    const bars = (rows, max) => rows.length
+      ? rows.map((row) => `<div class="bar-row"><span title="${esc(row.country || row.referer)}">${esc(row.country || row.referer)}</span><div class="bar"><i style="width:${Math.max(4, Math.round(row.clicks / max * 100))}%"></i></div><b>${fmtNumber(row.clicks)}</b></div>`).join("")
+      : '<div class="muted small">Пока нет данных</div>';
+    const clicks = data.clicks.length
+      ? data.clicks.map((row) => `<tr><td>${esc(fmtDate(row.at))}</td><td>${esc(row.country || "—")}</td><td class="mono">${esc(row.visitor || "—")}</td><td class="wrap">${esc(row.referer || "прямой заход")}</td><td class="ua" title="${esc(row.ua || "")}">${esc(row.ua || "")}</td></tr>`).join("")
+      : '<tr><td colspan="5" class="muted">Переходов пока не было</td></tr>';
+    $("#statsBody").innerHTML = `
+      <div class="stat-grid">
+        <div class="stat-box"><b>${fmtNumber(s.total)}</b><span>всего</span></div>
+        <div class="stat-box"><b>${fmtNumber(s.unique)}</b><span>уникальных</span></div>
+        <div class="stat-box"><b>${fmtNumber(s.today)}</b><span>сегодня</span></div>
+        <div class="stat-box"><b>${fmtNumber(s.week)}</b><span>за 7 дней</span></div>
+        <div class="stat-box"><b>${fmtNumber(s.month)}</b><span>за 30 дней</span></div>
+      </div>
+      <div class="stats-cols">
+        <div><h4>Страны</h4><div class="bars">${bars(s.countries, maxCountry)}</div></div>
+        <div><h4>Источники</h4><div class="bars">${bars(s.referers, maxReferer)}</div></div>
+      </div>
+      <h4 style="margin:0 0 10px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">Последние переходы</h4>
+      <div class="table-wrap"><table><thead><tr><th>Время</th><th>Страна</th><th>Визит</th><th>Источник</th><th>Устройство</th></tr></thead><tbody>${clicks}</tbody></table></div>`;
+  } catch (error) {
+    $("#statsBody").innerHTML = `<div class="alert">${esc(error.message)}</div>`;
+  }
+}
+
+async function toggleLink(id) {
+  const link = findLink(id);
+  if (!link) return;
+  try {
+    await request(`/api/links/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ active: !link.active }) });
+    toast(link.active ? "Ссылка выключена" : "Ссылка включена");
+    await loadLinks();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function deleteLink(id) {
+  const link = findLink(id);
+  if (!link) return;
+  if (!confirm(`Удалить ссылку /${link.slug}? Статистика тоже будет удалена.`)) return;
+  try {
+    await request(`/api/links/${encodeURIComponent(id)}`, { method: "DELETE" });
+    toast("Ссылка удалена");
+    if (state.items.length === 1 && state.offset > 0) state.offset = Math.max(0, state.offset - state.limit);
+    await Promise.all([loadStats(), loadLinks()]);
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+/* ---------- Events ---------- */
+$("#loginForm").addEventListener("submit", login);
+$("#logoutBtn").addEventListener("click", logout);
+$("#refreshBtn").addEventListener("click", () => loadAll());
+$("#createForm").addEventListener("submit", createLink);
+
+let searchTimer = 0;
+$("#search").addEventListener("input", (event) => {
+  clearTimeout(searchTimer);
+  const value = event.target.value.trim();
+  searchTimer = setTimeout(() => {
+    state.q = value;
+    state.offset = 0;
+    loadLinks().catch((error) => toast(error.message, "error"));
+  }, 260);
+});
+$("#statusFilter").addEventListener("change", (event) => {
+  state.status = event.target.value;
+  state.offset = 0;
+  loadLinks().catch((error) => toast(error.message, "error"));
+});
+$("#prevBtn").addEventListener("click", () => {
+  state.offset = Math.max(0, state.offset - state.limit);
+  loadLinks().catch((error) => toast(error.message, "error"));
+});
+$("#nextBtn").addEventListener("click", () => {
+  state.offset += state.limit;
+  loadLinks().catch((error) => toast(error.message, "error"));
+});
+
+$("#list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const row = button.closest(".row");
+  if (!row) return;
+  const id = row.dataset.id;
+  const action = button.dataset.action;
+  if (action === "copy") copyText(button.dataset.copy || "");
+  else if (action === "qr") { const link = findLink(id); if (link) showQr(id, link.slug); }
+  else if (action === "stats") openStats(id);
+  else if (action === "edit") openEdit(id);
+  else if (action === "toggle") toggleLink(id);
+  else if (action === "delete") deleteLink(id);
+});
+
+$("#created").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-created]");
+  if (!button) return;
+  const box = $("#created");
+  const action = button.dataset.created;
+  if (action === "copy") copyText(box.dataset.shortUrl || "");
+  else if (action === "qr") showQr(box.dataset.id, box.dataset.slug);
+  else box.classList.add("hidden");
+});
+
+$("#modalRoot").addEventListener("click", (event) => {
+  if (event.target === $("#modalRoot")) { closeModal(); return; }
+  if (event.target.closest("[data-close]")) { closeModal(); return; }
+  if (event.target.closest("[data-qr-copy]")) {
+    const link = state.items.find((item) => item.id === event.target.closest("[data-qr-copy]")?.dataset?.id);
+    const url = $("#qrUrl")?.textContent || "";
+    if (url) copyText(url);
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeModal();
+});
+
+/* ---------- Boot ---------- */
+if (state.key) {
+  showApp();
+  loadAll().catch((error) => {
+    if (error.status === 401) showLogin("Сессия истекла. Введите ключ снова.");
+    else { showApp(); toast(error.message, "error"); }
+  });
+} else {
+  showLogin();
+}
+</script>
+</body>
+</html>

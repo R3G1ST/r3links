@@ -1,0 +1,306 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { SELF } from "cloudflare:test";
+import { testEnv } from "./test-env";
+
+const BASE = "https://short.test";
+const AUTH = {
+  Authorization: "Bearer test-admin-key",
+  "Content-Type": "application/json",
+};
+
+async function jsonRequest(path: string, init: RequestInit = {}) {
+  const response = await SELF.fetch(BASE + path, init);
+  const text = await response.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  return { response, data: data as any };
+}
+
+async function createLink(body: Record<string, unknown>, init: RequestInit = {}) {
+  return jsonRequest("/api/links", {
+    method: "POST",
+    headers: AUTH,
+    body: JSON.stringify(body),
+    ...init,
+  });
+}
+
+beforeEach(async () => {
+  await testEnv.DB.batch([
+    testEnv.DB.prepare("DELETE FROM clicks"),
+    testEnv.DB.prepare("DELETE FROM links"),
+  ]);
+});
+
+describe("служебные маршруты", () => {
+  it("health отвечает ok", async () => {
+    const { response, data } = await jsonRequest("/health");
+    expect(response.status).toBe(200);
+    expect(data.ok).toBe(true);
+    expect(data.service).toBe("r3links");
+  });
+
+  it("корень ведёт в админку", async () => {
+    const response = await SELF.fetch(BASE + "/", { redirect: "manual" });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/admin");
+  });
+
+  it("страница админки отдаётся без авторизации", async () => {
+    const response = await SELF.fetch(BASE + "/admin");
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("Вход в админку");
+    expect(html).toContain("R3 Links");
+  });
+});
+
+describe("авторизация", () => {
+  it("без ключа API отвечает 401", async () => {
+    const { response } = await jsonRequest("/api/links");
+    expect(response.status).toBe(401);
+  });
+
+  it("неверный ключ не проходит", async () => {
+    const { response } = await jsonRequest("/api/links", {
+      headers: { Authorization: "Bearer wrong" },
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it("изменяющий запрос с чужого Origin отклоняется", async () => {
+    const { response } = await createLink(
+      { url: "https://reload23.ru/" },
+      { headers: { ...AUTH, Origin: "https://evil.test" } },
+    );
+    expect(response.status).toBe(403);
+  });
+});
+
+describe("создание ссылок", () => {
+  it("создаёт ссылку и редиректит", async () => {
+    const { response, data } = await createLink({ url: "https://reload23.ru/download" });
+    expect(response.status).toBe(201);
+    expect(data.slug).toMatch(/^[a-z0-9]{7}$/);
+    expect(data.shortUrl).toBe(`${BASE}/${data.slug}`);
+
+    const redirect = await SELF.fetch(`${BASE}/${data.slug}`, { redirect: "manual" });
+    expect(redirect.status).toBe(302);
+    expect(redirect.headers.get("location")).toBe("https://reload23.ru/download");
+  });
+
+  it("принимает кастомный слаг и заметку", async () => {
+    const { response, data } = await createLink({
+      url: "https://example.com/a?b=1",
+      slug: "my-link",
+      note: "тестовая",
+    });
+    expect(response.status).toBe(201);
+    expect(data.slug).toBe("my-link");
+    expect(data.note).toBe("тестовая");
+    expect(data.status).toBe("active");
+  });
+
+  it("нормализует слаг в нижний регистр", async () => {
+    const { data } = await createLink({ url: "https://example.com/", slug: "UPPER" });
+    expect(data.slug).toBe("upper");
+  });
+
+  it("не разрешает занятый слаг", async () => {
+    expect((await createLink({ url: "https://example.com/1", slug: "dup" })).response.status).toBe(201);
+    const { response } = await createLink({ url: "https://example.com/2", slug: "dup" });
+    expect(response.status).toBe(409);
+  });
+
+  it("не разрешает зарезервированный слаг", async () => {
+    const { response } = await createLink({ url: "https://example.com/", slug: "admin" });
+    expect(response.status).toBe(400);
+  });
+
+  it("отклоняет не-http схемы и мусор", async () => {
+    for (const url of ["javascript:alert(1)", "ftp://example.com/", "not-a-url"]) {
+      const { response } = await createLink({ url });
+      expect(response.status).toBe(400);
+    }
+  });
+
+  it("не сокращает ссылку на себя", async () => {
+    const { response } = await createLink({ url: BASE + "/something" });
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("срок жизни и лимит", () => {
+  it("истёкшая ссылка отдаёт 410", async () => {
+    const { data } = await createLink({ url: "https://example.com/expire" });
+    const patch = await jsonRequest(`/api/links/${data.id}`, {
+      method: "PATCH",
+      headers: AUTH,
+      body: JSON.stringify({ expiresAt: new Date(Date.now() - 60_000).toISOString() }),
+    });
+    expect(patch.response.status).toBe(200);
+    const response = await SELF.fetch(`${BASE}/${data.slug}`);
+    expect(response.status).toBe(410);
+  });
+
+  it("после лимита переходов отдаёт 410", async () => {
+    const { data } = await createLink({ url: "https://example.com/once", maxClicks: 1 });
+    const first = await SELF.fetch(`${BASE}/${data.slug}`, { redirect: "manual" });
+    expect(first.status).toBe(302);
+    const second = await SELF.fetch(`${BASE}/${data.slug}`, { redirect: "manual" });
+    expect(second.status).toBe(410);
+  });
+
+  it("выключенная ссылка отдаёт 410", async () => {
+    const { data } = await createLink({ url: "https://example.com/off" });
+    await jsonRequest(`/api/links/${data.id}`, {
+      method: "PATCH",
+      headers: AUTH,
+      body: JSON.stringify({ active: false }),
+    });
+    const response = await SELF.fetch(`${BASE}/${data.slug}`);
+    expect(response.status).toBe(410);
+  });
+});
+
+describe("пароль", () => {
+  it("показывает форму, проверяет пароль и ставит cookie", async () => {
+    const created = await createLink({ url: "https://example.com/secret", password: "s3cret" });
+    expect(created.response.status).toBe(201);
+    expect(created.data.hasPassword).toBe(true);
+
+    const page = await SELF.fetch(`${BASE}/${created.data.slug}`, { redirect: "manual" });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("Ссылка защищена");
+
+    const wrong = await SELF.fetch(`${BASE}/${created.data.slug}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ password: "wrong" }),
+      redirect: "manual",
+    });
+    expect(wrong.status).toBe(401);
+
+    const right = await SELF.fetch(`${BASE}/${created.data.slug}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ password: "s3cret" }),
+      redirect: "manual",
+    });
+    expect(right.status).toBe(303);
+    const setCookie = right.headers.get("set-cookie") || "";
+    expect(setCookie).toContain("HttpOnly");
+    const cookie = setCookie.split(";")[0]!;
+
+    const unlocked = await SELF.fetch(`${BASE}/${created.data.slug}`, {
+      headers: { Cookie: cookie },
+      redirect: "manual",
+    });
+    expect(unlocked.status).toBe(302);
+    expect(unlocked.headers.get("location")).toBe("https://example.com/secret");
+  });
+
+  it("неверный пароль не пускает", async () => {
+    const { data } = await createLink({ url: "https://example.com/", password: "right" });
+    const response = await SELF.fetch(`${BASE}/${data.slug}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ password: "nope" }),
+      redirect: "manual",
+    });
+    expect(response.status).toBe(401);
+  });
+});
+
+describe("статистика", () => {
+  it("считает клики и уникальных посетителей", async () => {
+    const { data } = await createLink({ url: "https://example.com/stats" });
+    await SELF.fetch(`${BASE}/${data.slug}`, {
+      headers: { "CF-Connecting-IP": "203.0.113.10", Referer: "https://t.me/reload23" },
+    });
+    await SELF.fetch(`${BASE}/${data.slug}`, {
+      headers: { "CF-Connecting-IP": "203.0.113.10" },
+    });
+
+    const { response, data: stats } = await jsonRequest(`/api/links/${data.id}/clicks`, {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(response.status).toBe(200);
+    expect(stats.summary.total).toBe(2);
+    expect(stats.summary.unique).toBe(1);
+    expect(stats.summary.today).toBe(2);
+    expect(stats.clicks.length).toBe(2);
+    expect(stats.clicks[0].visitor).toHaveLength(8);
+  });
+
+  it("общая статистика учитывает ссылки и клики", async () => {
+    const { data } = await createLink({ url: "https://example.com/a" });
+    await SELF.fetch(`${BASE}/${data.slug}`);
+    const { data: stats } = await jsonRequest("/api/stats", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(stats.links).toBe(1);
+    expect(stats.clicks).toBe(1);
+    expect(stats.clicksToday).toBe(1);
+  });
+});
+
+describe("управление", () => {
+  it("список поддерживает поиск", async () => {
+    await createLink({ url: "https://example.com/one", slug: "first", note: "яблоко" });
+    await createLink({ url: "https://example.com/two", slug: "second", note: "груша" });
+    const { data } = await jsonRequest("/api/links?q=яблоко", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(data.total).toBe(1);
+    expect(data.items[0].slug).toBe("first");
+  });
+
+  it("меняет URL, слаг и активность", async () => {
+    const { data } = await createLink({ url: "https://example.com/old", slug: "old-slug" });
+    const { response, data: updated } = await jsonRequest(`/api/links/${data.id}`, {
+      method: "PATCH",
+      headers: AUTH,
+      body: JSON.stringify({
+        url: "https://example.com/new",
+        slug: "new-slug",
+        active: false,
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect(updated.url).toBe("https://example.com/new");
+    expect(updated.slug).toBe("new-slug");
+    expect(updated.active).toBe(false);
+
+    const old = await SELF.fetch(`${BASE}/old-slug`, { redirect: "manual" });
+    expect(old.status).toBe(404);
+  });
+
+  it("удаляет ссылку и её клики", async () => {
+    const { data } = await createLink({ url: "https://example.com/delete", slug: "to-delete" });
+    await SELF.fetch(`${BASE}/to-delete`);
+    const deleted = await SELF.fetch(`${BASE}/api/links/${data.id}`, {
+      method: "DELETE",
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(deleted.status).toBe(204);
+    const missing = await SELF.fetch(`${BASE}/to-delete`);
+    expect(missing.status).toBe(404);
+    const clicks = await testEnv.DB.prepare("SELECT COUNT(*) AS c FROM clicks").first<{ c: number }>();
+    expect(clicks?.c).toBe(0);
+  });
+
+  it("отдаёт QR-код в SVG", async () => {
+    const { data } = await createLink({ url: "https://example.com/qr", slug: "qr-test" });
+    const response = await SELF.fetch(`${BASE}/api/links/${data.id}/qr.svg`, {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await response.text()).toContain("<svg");
+  });
+});

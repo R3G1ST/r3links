@@ -1,0 +1,27 @@
+{
+  "name": "r3links",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "R3 Links — сократитель ссылок на Cloudflare Workers + D1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:migrate:local": "wrangler d1 migrations apply r3links --local",
+    "db:migrate:remote": "wrangler d1 migrations apply r3links --remote"
+  },
+  "dependencies": {
+    "hono": "^4.7.0",
+    "uqr": "^0.1.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.0.0"
+  }
+}
