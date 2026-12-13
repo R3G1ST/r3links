@@ -22,7 +22,7 @@
     "PUBLIC_BASE": "https://s.qmbox.ru",
     "PUBLIC_HOST": "s.qmbox.ru",
     "ADMIN_HOST": "r3.qmbox.ru",
-    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGt1x5HdLG6v6WAF",
     "PUBLIC_RATE_PER_HOUR": "10",
     "PUBLIC_RATE_PER_DAY": "30",
     "PUBLIC_TTL_DAYS": "30"
