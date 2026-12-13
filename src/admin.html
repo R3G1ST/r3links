@@ -509,6 +509,14 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
 }[ch]));
 
 const fmtNumber = (n) => new Intl.NumberFormat("ru-RU").format(Number(n) || 0);
+const plural = (n, one, few, many) => {
+  const abs = Math.abs(Number(n) || 0);
+  const m10 = abs % 10;
+  const m100 = abs % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
+  return many;
+};
 const fmtDate = (value) => {
   if (!value) return "—";
   const d = new Date(value);
@@ -638,9 +646,12 @@ function targetParts(url) {
 }
 
 function linkSubline(link) {
-  if (link.note) return link.note;
-  if (link.expiresAt) return "до " + fmtDate(link.expiresAt);
-  return "создана " + fmtShortDate(link.createdAt);
+  const parts = [];
+  if (link.note) parts.push(link.note);
+  if (link.maxClicks) parts.push("лимит " + fmtNumber(link.maxClicks));
+  if (link.expiresAt) parts.push("до " + fmtShortDate(link.expiresAt));
+  if (!parts.length) parts.push("создана " + fmtShortDate(link.createdAt));
+  return parts.join(" · ");
 }
 
 function renderLinks() {
@@ -665,7 +676,7 @@ function renderLinks() {
             <span class="inner"><span class="host">${esc(target.host)}</span><span class="path">${esc(target.path)}</span></span>
           </div>
           <div class="cell status-cell"><span class="badge ${meta.cls}">${esc(meta.label)}</span>${password}</div>
-          <div class="cell clicks-cell"><b>${fmtNumber(link.clicks)}</b><span>${link.clicks === 1 ? "переход" : "переходов"}</span></div>
+          <div class="cell clicks-cell"><b>${fmtNumber(link.clicks)}</b><span>${plural(link.clicks, "переход", "перехода", "переходов")}</span></div>
           <div class="cell actions-cell">
             <details class="menu">
               <summary aria-label="Действия">⋯</summary>
@@ -1007,6 +1018,11 @@ $("#modalRoot").addEventListener("click", (event) => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeModal();
+});
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest(".menu")) return;
+  document.querySelectorAll(".menu[open]").forEach((menu) => { menu.open = false; });
 });
 
 /* ---------- Boot ---------- */
