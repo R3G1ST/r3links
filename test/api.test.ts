@@ -8,8 +8,8 @@ const AUTH = {
   "Content-Type": "application/json",
 };
 
-async function jsonRequest(path: string, init: RequestInit = {}) {
-  const response = await SELF.fetch(BASE + path, init);
+async function fetchJson(url: string, init: RequestInit = {}) {
+  const response = await SELF.fetch(url, init);
   const text = await response.text();
   let data: unknown = null;
   try {
@@ -18,6 +18,10 @@ async function jsonRequest(path: string, init: RequestInit = {}) {
     data = text;
   }
   return { response, data: data as any };
+}
+
+async function jsonRequest(path: string, init: RequestInit = {}) {
+  return fetchJson(BASE + path, init);
 }
 
 async function createLink(body: Record<string, unknown>, init: RequestInit = {}) {
@@ -34,6 +38,7 @@ beforeEach(async () => {
     testEnv.DB.prepare("DELETE FROM clicks"),
     testEnv.DB.prepare("DELETE FROM links"),
     testEnv.DB.prepare("DELETE FROM settings"),
+    testEnv.DB.prepare("DELETE FROM public_rate"),
   ]);
 });
 
@@ -45,10 +50,12 @@ describe("служебные маршруты", () => {
     expect(data.service).toBe("r3links");
   });
 
-  it("корень ведёт в админку", async () => {
-    const response = await SELF.fetch(BASE + "/", { redirect: "manual" });
-    expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe("/admin");
+  it("корень отдаёт публичную страницу", async () => {
+    const response = await SELF.fetch(BASE + "/");
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("Сократить ссылку");
+    expect(html).not.toContain("Вход в админку");
   });
 
   it("страница админки отдаётся без авторизации", async () => {
@@ -454,5 +461,117 @@ describe("режимы доступа в админку", () => {
       headers: { Authorization: "Bearer test-admin-key" },
     });
     expect(keySettings.response.status).toBe(200);
+  });
+});
+
+const PUBLIC = "https://s.qmbox.ru";
+const ADMIN = "https://r3.qmbox.ru";
+
+async function publicCreate(body: Record<string, unknown>) {
+  return fetchJson(PUBLIC + "/api/public/links", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("публичный сократитель", () => {
+  it("публичная страница доступна, админка на публичном хосте — редирект", async () => {
+    const page = await SELF.fetch(PUBLIC + "/");
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain("Сократить ссылку");
+    expect(html).not.toContain("Вход в админку");
+
+    const admin = await SELF.fetch(PUBLIC + "/admin", { redirect: "manual" });
+    expect(admin.status).toBe(302);
+    expect(admin.headers.get("location")).toBe(ADMIN + "/");
+
+    const api = await SELF.fetch(PUBLIC + "/api/links", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(api.status).toBe(404);
+  });
+
+  it("создаёт публичную ссылку и редиректит", async () => {
+    const { response, data } = await publicCreate({ url: "https://example.com/public" });
+    expect(response.status).toBe(201);
+    expect(data.slug).toMatch(/^[a-z0-9]{7}$/);
+    expect(data.shortUrl).toBe(`${BASE}/${data.slug}`);
+    expect(data.expiresAt).toBeTruthy();
+
+    const redirect = await SELF.fetch(`${BASE}/${data.slug}`, { redirect: "manual" });
+    expect(redirect.status).toBe(302);
+    expect(redirect.headers.get("location")).toBe("https://example.com/public");
+
+    const qr = await SELF.fetch(`${PUBLIC}/api/public/links/${data.slug}/qr.svg`);
+    expect(qr.status).toBe(200);
+    expect(await qr.text()).toContain("<svg");
+  });
+
+  it("игнорирует пользовательский слаг и помечает источник", async () => {
+    const { data } = await publicCreate({ url: "https://example.com/x", slug: "custom" });
+    expect(data.slug).not.toBe("custom");
+    expect(data.slug).toHaveLength(7);
+
+    const { data: list } = await jsonRequest("/api/links", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    const item = (list.items as any[]).find((x) => x.slug === data.slug);
+    expect(item.source).toBe("public");
+  });
+
+  it("ставит срок 30 дней по умолчанию", async () => {
+    const { data } = await publicCreate({ url: "https://example.com/ttl" });
+    const row = await testEnv.DB.prepare(
+      "SELECT expires_at, source FROM links WHERE slug = ?",
+    )
+      .bind(data.slug)
+      .first<{ expires_at: number; source: string }>();
+    expect(row?.source).toBe("public");
+    const days = ((row?.expires_at ?? 0) - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThan(30.1);
+  });
+
+  it("honeypot и лимит создания работают", async () => {
+    const honeypot = await publicCreate({
+      url: "https://example.com/bot",
+      company: "bot",
+    });
+    expect(honeypot.response.status).toBe(400);
+
+    const first = await publicCreate({ url: "https://example.com/1" });
+    const second = await publicCreate({ url: "https://example.com/2" });
+    expect(first.response.status).toBe(201);
+    expect(second.response.status).toBe(201);
+
+    const third = await publicCreate({ url: "https://example.com/3" });
+    expect(third.response.status).toBe(429);
+  });
+
+  it("админский хост отдаёт админку и не отдаёт публичный API", async () => {
+    const root = await SELF.fetch(ADMIN + "/");
+    expect(root.status).toBe(200);
+    expect(await root.text()).toContain("Вход в админку");
+
+    const adminPath = await SELF.fetch(ADMIN + "/admin", { redirect: "manual" });
+    expect(adminPath.status).toBe(301);
+    expect(adminPath.headers.get("location")).toBe("/");
+
+    const publicApi = await SELF.fetch(ADMIN + "/api/public/links", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "https://example.com/admin-host" }),
+    });
+    expect(publicApi.status).toBe(404);
+
+    const adminApi = await SELF.fetch(ADMIN + "/api/links", {
+      headers: { Authorization: "Bearer test-admin-key" },
+    });
+    expect(adminApi.status).toBe(200);
+
+    const slug = await SELF.fetch(ADMIN + "/reload23", { redirect: "manual" });
+    expect(slug.status).toBe(404);
   });
 });

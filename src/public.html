@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R3 Links — сократить ссылку</title>
+<meta name="description" content="Короткие ссылки R3 Links: вставьте длинный адрес и получите короткий.">
+<meta name="theme-color" content="#080b10">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #080b10;
+  --panel: #0f141c;
+  --border: #222c3a;
+  --text: #e8eef7;
+  --muted: #8b9bb0;
+  --muted-2: #617086;
+  --accent: #b6f05a;
+  --accent-ink: #101706;
+  --danger: #ff6b6b;
+}
+* { box-sizing: border-box; }
+.hidden { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  padding: 28px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background:
+    radial-gradient(900px 540px at 12% -10%, rgba(182,240,90,.11), transparent 60%),
+    radial-gradient(760px 460px at 108% 2%, rgba(116,185,255,.10), transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+}
+.wrap { width: min(620px, 100%); }
+.brand { display: flex; align-items: center; gap: 11px; margin-bottom: 26px; }
+.mark {
+  width: 40px; height: 40px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: var(--accent); color: var(--accent-ink);
+  font-weight: 900; font-size: 15px; letter-spacing: -.04em;
+  box-shadow: 0 8px 30px rgba(182,240,90,.18);
+}
+.brand-name { font-weight: 800; letter-spacing: -.03em; font-size: 18px; }
+.brand-name span { color: var(--muted); font-weight: 500; font-size: 14px; }
+.card {
+  background: linear-gradient(180deg, rgba(19,26,36,.95), rgba(13,18,25,.95));
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 30px;
+  box-shadow: 0 24px 80px rgba(0,0,0,.42);
+}
+h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.15; letter-spacing: -.045em; }
+.lead { margin: 0 0 24px; color: var(--muted); font-size: 15px; }
+label { display: block; font-size: 12.5px; color: var(--muted); font-weight: 600; margin-bottom: 7px; }
+input[type="url"] {
+  width: 100%; padding: 14px 15px;
+  border: 1px solid var(--border); border-radius: 12px;
+  background: #0a0f16; color: var(--text);
+  font-size: 16px; outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+input[type="url"]::placeholder { color: #526176; }
+input[type="url"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(182,240,90,.12); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 13px 18px; border-radius: 12px; border: 1px solid transparent;
+  font-size: 15px; font-weight: 750; cursor: pointer;
+  transition: filter .15s, transform .05s, background .15s;
+}
+.btn:active { transform: translateY(1px); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-ghost { background: var(--panel); border-color: var(--border); color: var(--text); }
+.btn-ghost:hover { background: #141c27; }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
+.btn-block { width: 100%; margin-top: 15px; }
+.alert {
+  margin: 0 0 16px; padding: 11px 13px;
+  border: 1px solid rgba(255,107,107,.35);
+  background: rgba(255,107,107,.08);
+  color: #ffb3b3; border-radius: 10px; font-size: 13.5px;
+}
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.turnstile { margin-top: 14px; display: flex; justify-content: center; }
+.turnstile:empty { display: none; }
+.note { margin: 20px 0 0; color: var(--muted-2); font-size: 12px; line-height: 1.5; }
+.result {
+  margin-top: 20px; padding: 18px;
+  border: 1px solid rgba(182,240,90,.3);
+  background: rgba(182,240,90,.06);
+  border-radius: 14px;
+}
+.result-label { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-bottom: 7px; }
+.short-link {
+  display: block; word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 16px; font-weight: 700; color: var(--accent);
+  text-decoration: none;
+}
+.short-link:hover { text-decoration: underline; }
+.result-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 13px; }
+.result-actions .btn { padding: 9px 13px; font-size: 13px; }
+.qr-wrap { margin-top: 16px; display: flex; align-items: center; gap: 14px; }
+.qr-wrap img { width: 108px; height: 108px; border-radius: 10px; background: #fff; padding: 6px; }
+.qr-caption { color: var(--muted-2); font-size: 12px; max-width: 220px; }
+.footer { margin-top: 22px; text-align: center; color: #556377; font-size: 12px; }
+@media (max-width: 520px) {
+  body { padding: 20px 14px; }
+  .card { padding: 22px 18px; border-radius: 18px; }
+  h1 { font-size: 25px; }
+  .qr-wrap img { width: 92px; height: 92px; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="brand">
+    <div class="mark">R3</div>
+    <div class="brand-name">R3 <span>Links</span></div>
+  </div>
+
+  <section class="card">
+    <h1>Сократить ссылку</h1>
+    <p class="lead">Вставьте длинный адрес — получите короткий.</p>
+
+    <div id="error" class="alert hidden"></div>
+
+    <form id="form" autocomplete="off">
+      <div>
+        <label for="url">Ссылка</label>
+        <input id="url" name="url" type="url" placeholder="https://example.com/очень/длинный/адрес" required autofocus>
+      </div>
+      <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div id="turnstile" class="turnstile"></div>
+      <button class="btn btn-primary btn-block" id="submit" type="submit">Сократить</button>
+    </form>
+
+    <div id="result" class="result hidden">
+      <div class="result-label">Готовая ссылка</div>
+      <a id="shortUrl" class="short-link" href="#" target="_blank" rel="noopener"></a>
+      <div class="result-actions">
+        <button class="btn btn-primary" id="copy" type="button">Скопировать</button>
+        <button class="btn btn-ghost" id="again" type="button">Ещё одну</button>
+      </div>
+      <div class="qr-wrap">
+        <img id="qr" alt="QR-код короткой ссылки" loading="lazy">
+        <div class="qr-caption">QR-код можно показать с телефона — ссылка откроется сразу.</div>
+      </div>
+    </div>
+
+    <p class="note">Публичные ссылки действуют 30 дней. Спам и фишинг удаляются, а ссылки на такие ресурсы могут быть отключены без предупреждения.</p>
+  </section>
+
+  <div class="footer">R3 Links · короткие ссылки</div>
+</main>
+
+<script>
+window.R3_TURNSTILE_SITE_KEY = __TURNSTILE_SITE_KEY__;
+
+(() => {
+  const form = document.querySelector("#form");
+  const urlInput = document.querySelector("#url");
+  const submit = document.querySelector("#submit");
+  const errorBox = document.querySelector("#error");
+  const result = document.querySelector("#result");
+  const shortUrl = document.querySelector("#shortUrl");
+  const qr = document.querySelector("#qr");
+  const copyBtn = document.querySelector("#copy");
+  const againBtn = document.querySelector("#again");
+  const turnstileBox = document.querySelector("#turnstile");
+  const siteKey = window.R3_TURNSTILE_SITE_KEY || "";
+  let captchaToken = "";
+  let widgetId = null;
+  let currentUrl = "";
+
+  function showError(message) {
+    errorBox.textContent = message;
+    errorBox.classList.remove("hidden");
+  }
+
+  function clearError() {
+    errorBox.textContent = "";
+    errorBox.classList.add("hidden");
+  }
+
+  function resetCaptcha() {
+    captchaToken = "";
+    if (window.turnstile && widgetId !== null) {
+      try { window.turnstile.reset(widgetId); } catch { /* ignore */ }
+    }
+  }
+
+  function loadTurnstile() {
+    if (!siteKey) return;
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (!window.turnstile) return;
+      widgetId = window.turnstile.render(turnstileBox, {
+        sitekey: siteKey,
+        theme: "dark",
+        callback: (token) => { captchaToken = token; },
+        "expired-callback": () => { captchaToken = ""; },
+        "error-callback": () => { captchaToken = ""; },
+      });
+    };
+    script.onerror = () => showError("Не удалось загрузить проверку. Обновите страницу.");
+    document.head.appendChild(script);
+  }
+
+  async function createLink(event) {
+    event.preventDefault();
+    clearError();
+    const url = urlInput.value.trim();
+    if (!url) return;
+    if (siteKey && !captchaToken) {
+      showError("Подтвердите, что вы не робот.");
+      return;
+    }
+
+    submit.disabled = true;
+    submit.textContent = "Сокращаю…";
+    try {
+      const response = await fetch("/api/public/links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url,
+          turnstileToken: captchaToken,
+          company: form.company.value,
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.message || "Не удалось создать ссылку");
+      }
+
+      currentUrl = data.shortUrl;
+      shortUrl.textContent = data.shortUrl;
+      shortUrl.href = data.shortUrl;
+      qr.src = "/api/public/links/" + encodeURIComponent(data.slug) + "/qr.svg";
+      qr.alt = "QR-код " + data.shortUrl;
+      result.classList.remove("hidden");
+      form.classList.add("hidden");
+      clearError();
+    } catch (error) {
+      showError(error.message || "Не удалось создать ссылку");
+      resetCaptcha();
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Сократить";
+    }
+  }
+
+  function copyText(text) {
+    const done = () => { copyBtn.textContent = "Скопировано"; setTimeout(() => { copyBtn.textContent = "Скопировать"; }, 1600); };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function fallbackCopy(text, done) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand("copy"); done(); } catch { showError("Не удалось скопировать"); }
+    area.remove();
+  }
+
+  function resetForm() {
+    result.classList.add("hidden");
+    form.classList.remove("hidden");
+    form.reset();
+    clearError();
+    resetCaptcha();
+    urlInput.focus();
+  }
+
+  form.addEventListener("submit", createLink);
+  copyBtn.addEventListener("click", () => currentUrl && copyText(currentUrl));
+  againBtn.addEventListener("click", resetForm);
+  loadTurnstile();
+})();
+</script>
+</body>
+</html>

@@ -2,20 +2,22 @@
 set -euo pipefail
 
 # Проверка живого деплоя.
-#   SHORT_BASE=https://s.qmbox.ru ADMIN_KEY=... ./scripts/smoke.sh
-: "${SHORT_BASE:?укажите SHORT_BASE}"
+#   PUBLIC_BASE=https://s.qmbox.ru ADMIN_BASE=https://r3.qmbox.ru ADMIN_KEY=... ./scripts/smoke.sh
+: "${PUBLIC_BASE:?укажите PUBLIC_BASE}"
+: "${ADMIN_BASE:?укажите ADMIN_BASE}"
 : "${ADMIN_KEY:?укажите ADMIN_KEY}"
 
-BASE="${SHORT_BASE%/}"
-API="${BASE}/api"
+PUBLIC="${PUBLIC_BASE%/}"
+ADMIN="${ADMIN_BASE%/}"
+API="${ADMIN}/api"
 AUTH="Authorization: Bearer ${ADMIN_KEY}"
 
 pass() { printf '  ok  %s\n' "$1"; }
 fail() { printf '  !!  %s\n' "$1" >&2; exit 1; }
 
-echo "Проверяю ${BASE}"
+echo "Проверяю ${PUBLIC} и ${ADMIN}"
 
-curl -fsS "${BASE}/health" | grep -q '"ok":true' && pass "health" || fail "health"
+curl -fsS "${PUBLIC}/health" | grep -q '"ok":true' && pass "health" || fail "health"
 
 created="$(curl -fsS -X POST "${API}/links" \
   -H "${AUTH}" -H 'Content-Type: application/json' \

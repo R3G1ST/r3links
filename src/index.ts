@@ -2,8 +2,10 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import adminHtml from "./admin.html";
+import publicHtml from "./public.html";
 import { api } from "./api";
 import { publicAuth } from "./auth-routes";
+import { publicApi } from "./public-api";
 import { getLinkBySlug, linkStatus, recordClick } from "./links";
 import { createUnlockToken, unlockCookieName, verifyPassword, verifyUnlockToken } from "./passwords";
 import { errorPage, FAVICON_SVG, passwordPage } from "./pages";
@@ -16,12 +18,105 @@ const app = new Hono<App>();
 
 const LOOKUP_RE = /^[a-z0-9][a-z0-9_-]{0,62}[a-z0-9]$/;
 
+function hostOf(c: Context<App>): string {
+  return new URL(c.req.url).host;
+}
+
+function requestHost(c: Context<App>): string {
+  return (c.req.header("Host") || hostOf(c)).toLowerCase();
+}
+
+function isLocalRequest(c: Context<App>): boolean {
+  if (c.env.ENVIRONMENT === "development") return true;
+  const host = requestHost(c);
+  return (
+    host.startsWith("localhost") ||
+    host.startsWith("127.0.0.1") ||
+    host.startsWith("0.0.0.0") ||
+    host.startsWith("[::1]")
+  );
+}
+
+function isAdminHost(c: Context<App>): boolean {
+  return Boolean(c.env.ADMIN_HOST) && hostOf(c) === c.env.ADMIN_HOST;
+}
+
+function isPublicHost(c: Context<App>): boolean {
+  return Boolean(c.env.PUBLIC_HOST) && hostOf(c) === c.env.PUBLIC_HOST;
+}
+
+function notFoundResponse(c: Context<App>) {
+  if (c.req.path.startsWith("/api/")) {
+    return c.json({ error: "not_found", message: "Маршрут не найден" }, 404);
+  }
+  return c.html(
+    errorPage(404, "Страница не найдена", "Похоже, такой страницы или ссылки не существует."),
+    404,
+  );
+}
+
+function serveAdmin(c: Context<App>) {
+  c.header(
+    "Content-Security-Policy",
+    "default-src 'self'; img-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'",
+  );
+  c.header("X-Robots-Tag", "noindex, nofollow");
+  c.header("Cache-Control", "no-store");
+  return c.html(adminHtml);
+}
+
+function servePublic(c: Context<App>) {
+  const siteKey = c.env.TURNSTILE_SITE_KEY ?? "";
+  const html = publicHtml.replace("__TURNSTILE_SITE_KEY__", JSON.stringify(siteKey));
+  c.header(
+    "Content-Security-Policy",
+    "default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; base-uri 'none'; form-action 'self'",
+  );
+  c.header("Cache-Control", "no-store");
+  return c.html(html);
+}
+
 app.use("*", async (c, next) => {
   await next();
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Frame-Options", "DENY");
   c.header("Referrer-Policy", "no-referrer");
   c.header("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+});
+
+app.use("*", async (c, next) => {
+  const path = c.req.path;
+
+  if (isLocalRequest(c)) {
+    await next();
+    return;
+  }
+
+  if (isAdminHost(c)) {
+    // На админском домене нет коротких ссылок и публичного API.
+    if (path.startsWith("/api/public/")) return notFoundResponse(c);
+    const allowed =
+      path === "/" ||
+      path === "/admin" ||
+      path === "/admin/" ||
+      path === "/health" ||
+      path === "/favicon.svg" ||
+      path === "/favicon.ico" ||
+      path === "/robots.txt" ||
+      path.startsWith("/api/");
+    if (!allowed) return notFoundResponse(c);
+  } else if (isPublicHost(c)) {
+    if (path === "/admin" || path === "/admin/") {
+      if (!c.env.ADMIN_HOST) return notFoundResponse(c);
+      return c.redirect(`https://${c.env.ADMIN_HOST}/`, 302);
+    }
+    // Публичный домен не должен отдавать админский API.
+    if (path.startsWith("/api/") && !path.startsWith("/api/public/")) {
+      return notFoundResponse(c);
+    }
+  }
+
+  await next();
 });
 
 app.get("/health", (c) =>
@@ -32,19 +127,25 @@ app.get("/health", (c) =>
   }),
 );
 
-app.get("/", (c) => c.redirect("/admin", 302));
+app.get("/", (c) => (isAdminHost(c) ? serveAdmin(c) : servePublic(c)));
 
 app.get("/admin", (c) => {
-  c.header(
-    "Content-Security-Policy",
-    "default-src 'self'; img-src 'self' blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'",
-  );
-  c.header("X-Robots-Tag", "noindex, nofollow");
-  c.header("Cache-Control", "no-store");
-  return c.html(adminHtml);
+  if (!isLocalRequest(c) && isPublicHost(c)) {
+    if (!c.env.ADMIN_HOST) return notFoundResponse(c);
+    return c.redirect(`https://${c.env.ADMIN_HOST}/`, 302);
+  }
+  if (isAdminHost(c)) return c.redirect("/", 301);
+  return serveAdmin(c);
 });
 
-app.get("/admin/", (c) => c.redirect("/admin", 301));
+app.get("/admin/", (c) => {
+  if (!isLocalRequest(c) && isPublicHost(c)) {
+    if (!c.env.ADMIN_HOST) return notFoundResponse(c);
+    return c.redirect(`https://${c.env.ADMIN_HOST}/`, 302);
+  }
+  if (isAdminHost(c)) return c.redirect("/", 301);
+  return serveAdmin(c);
+});
 
 app.get("/favicon.svg", () =>
   new Response(FAVICON_SVG, {
@@ -57,13 +158,17 @@ app.get("/favicon.svg", () =>
 
 app.get("/favicon.ico", (c) => c.body(null, 204));
 
-app.get("/robots.txt", () =>
-  new Response("User-agent: *\nDisallow: /admin\nDisallow: /api/\n", {
+app.get("/robots.txt", (c) => {
+  let body = "User-agent: *\nDisallow: /admin\nDisallow: /api/\n";
+  if (isAdminHost(c)) body = "User-agent: *\nDisallow: /\n";
+  else if (isPublicHost(c)) body = "User-agent: *\nDisallow: /api/\n";
+  return new Response(body, {
     headers: { "Content-Type": "text/plain; charset=utf-8" },
-  }),
-);
+  });
+});
 
 app.route("/api", publicAuth);
+app.route("/api", publicApi);
 app.route("/api", api);
 
 async function findBySlug(db: D1Database, rawSlug: string): Promise<LinkRow | null> {
@@ -179,15 +284,7 @@ app.post("/:slug", (c) => {
   return handleRedirect(c, slug, `/${normalizeSlug(slug)}`);
 });
 
-app.notFound((c) => {
-  if (c.req.path.startsWith("/api/")) {
-    return c.json({ error: "not_found", message: "Маршрут не найден" }, 404);
-  }
-  return c.html(
-    errorPage(404, "Страница не найдена", "Похоже, такой страницы или ссылки не существует."),
-    404,
-  );
-});
+app.notFound((c) => notFoundResponse(c));
 
 app.onError((error, c) => {
   console.error("unhandled error", error);

@@ -263,6 +263,7 @@ api.post("/links", async (c) => {
     active: 1,
     created_at: now,
     updated_at: now,
+    source: "admin",
   };
   return c.json(toLinkView(link, base), 201);
 });

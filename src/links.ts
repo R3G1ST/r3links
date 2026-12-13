@@ -33,6 +33,7 @@ export function toLinkView(link: LinkRow, base: string): LinkView {
     expiresAt: iso(link.expires_at),
     createdAt: iso(link.created_at) ?? "",
     updatedAt: iso(link.updated_at) ?? "",
+    source: link.source || "admin",
   };
 }
 

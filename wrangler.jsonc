@@ -9,13 +9,23 @@
     {
       "pattern": "s.qmbox.ru",
       "custom_domain": true
+    },
+    {
+      "pattern": "r3.qmbox.ru",
+      "custom_domain": true
     }
   ],
   "observability": {
     "enabled": true
   },
   "vars": {
-    "PUBLIC_BASE": "https://s.qmbox.ru"
+    "PUBLIC_BASE": "https://s.qmbox.ru",
+    "PUBLIC_HOST": "s.qmbox.ru",
+    "ADMIN_HOST": "r3.qmbox.ru",
+    "TURNSTILE_SITE_KEY": "",
+    "PUBLIC_RATE_PER_HOUR": "10",
+    "PUBLIC_RATE_PER_DAY": "30",
+    "PUBLIC_TTL_DAYS": "30"
   },
   "d1_databases": [
     {

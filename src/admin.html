@@ -288,6 +288,8 @@ input::placeholder { color: #526176; }
 .badge-limit { color: #ff8f8f; background: rgba(255,107,107,.08); border-color: rgba(255,107,107,.18); }
 .badge-password { color: #74b9ff; background: rgba(116,185,255,.08); border-color: rgba(116,185,255,.18); margin-left: 4px; }
 .badge-password::before { display: none; }
+.badge-public { color: #c4a7ff; background: rgba(196,167,255,.08); border-color: rgba(196,167,255,.2); margin-left: 4px; }
+.badge-public::before { display: none; }
 .menu { position: relative; }
 .menu summary {
   list-style: none; width: 34px; height: 34px; border-radius: 9px;
@@ -844,6 +846,7 @@ function renderLinks() {
       const target = targetParts(link.url);
       const toggleLabel = link.active ? "Выключить" : "Включить";
       const password = link.hasPassword ? '<span class="badge badge-password">пароль</span>' : "";
+      const source = link.source === "public" ? '<span class="badge badge-public">публичная</span>' : "";
       return `
         <div class="row" data-id="${esc(link.id)}">
           <div class="cell link-cell">
@@ -855,7 +858,7 @@ function renderLinks() {
           <div class="cell target-cell" title="${esc(link.url)}">
             <span class="inner"><span class="host">${esc(target.host)}</span><span class="path">${esc(target.path)}</span></span>
           </div>
-          <div class="cell status-cell"><span class="badge ${meta.cls}">${esc(meta.label)}</span>${password}</div>
+          <div class="cell status-cell"><span class="badge ${meta.cls}">${esc(meta.label)}</span>${password}${source}</div>
           <div class="cell clicks-cell"><b>${fmtNumber(link.clicks)}</b><span>${plural(link.clicks, "переход", "перехода", "переходов")}</span></div>
           <div class="cell actions-cell">
             <details class="menu">

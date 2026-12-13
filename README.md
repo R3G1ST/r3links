@@ -2,21 +2,24 @@
 
 [![Deploy](https://github.com/R3G1ST/r3links/actions/workflows/deploy.yml/badge.svg)](https://github.com/R3G1ST/r3links/actions/workflows/deploy.yml)
 
-Сократитель ссылок на Cloudflare Workers + D1: короткие адреса, статистика переходов, QR-коды, срок жизни, лимит переходов и пароль. Управление — через админку по админ-ключу.
+Сократитель ссылок на Cloudflare Workers + D1: публичный сайт для создания коротких ссылок и отдельная админка со статистикой, QR, сроком жизни, лимитами и паролями.
 
-Живой адрес: **https://s.qmbox.ru**  
-Админка: **https://s.qmbox.ru/admin**
+Публичный сайт: **https://s.qmbox.ru**  
+Админка: **https://r3.qmbox.ru**  
+Резервная админка: **https://s.r-links.workers.dev/admin**
 
 ## Возможности
 
+- Публичное создание ссылок: только случайный код, срок 30 дней, лимиты по IP, honeypot и опционально Turnstile.
 - Короткие ссылки `/<slug>` с редиректом `302`.
 - Кастомные слаги и генерация случайных (7 символов, без похожих `0/O/1/l/I`).
 - Срок действия и лимит переходов.
 - Пароль на ссылку: страница ввода, HttpOnly-cookie на час.
 - Статистика: всего/уникальные/сегодня/7/30 дней, страны, источники, последние переходы.
 - QR-код в SVG для каждой ссылки.
-- Админка: создание, поиск, редактирование, включение/выключение, удаление.
-- JSON API под Bearer-ключом.
+- Админка: создание, поиск, редактирование, включение/выключение, удаление, режимы входа.
+- Публичные ссылки помечаются в админке и могут быть отключены или удалены.
+- JSON API под Bearer-ключом; админский API недоступен на публичном домене.
 - Бэкапы D1 по расписанию через GitHub Actions.
 - IP посетителей не хранятся: только HMAC-хеш с солью и датой.
 
@@ -36,7 +39,7 @@ npm run db:migrate:local
 npm run dev
 ```
 
-Откройте `http://localhost:8787/admin` и введите `ADMIN_KEY` из `.dev.vars`.
+Откройте `http://localhost:8787/` — публичный сайт, `http://localhost:8787/admin` — админка с `ADMIN_KEY` из `.dev.vars`.
 
 Проверки:
 
@@ -117,6 +120,13 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 |---|---|---|
 | `DB` | `wrangler.jsonc` | База D1 |
 | `PUBLIC_BASE` | `wrangler.jsonc`, vars | Канонический адрес для коротких ссылок и QR |
+| `PUBLIC_HOST` | `wrangler.jsonc`, vars | Публичный домен (`s.qmbox.ru`) |
+| `ADMIN_HOST` | `wrangler.jsonc`, vars | Домен админки (`r3.qmbox.ru`) |
+| `TURNSTILE_SITE_KEY` | `wrangler.jsonc`, vars | Публичный site key Turnstile; пусто — без капчи |
+| `TURNSTILE_SECRET` | secret | Секрет Turnstile для проверки на сервере |
+| `PUBLIC_RATE_PER_HOUR` | `wrangler.jsonc`, vars | Лимит публичных ссылок на IP в час (10) |
+| `PUBLIC_RATE_PER_DAY` | `wrangler.jsonc`, vars | Лимит публичных ссылок на IP в сутки (30) |
+| `PUBLIC_TTL_DAYS` | `wrangler.jsonc`, vars | Срок публичной ссылки в днях (30; 0 — без срока) |
 | `ADMIN_KEY` | secret | Ключ доступа к API и админке |
 | `IP_HASH_SECRET` | secret | Соль для хеширования IP |
 | `UNLOCK_SECRET` | secret | Подпись cookie разблокировки ссылок с паролем |
@@ -125,13 +135,25 @@ gh secret set CLOUDFLARE_ACCOUNT_ID
 
 ## API
 
+Публичный API работает на `s.qmbox.ru` и не требует авторизации:
+
+```bash
+curl -X POST https://s.qmbox.ru/api/public/links \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://reload23.ru/"}'
+```
+
+Ответ: `{ "slug": "...", "shortUrl": "https://s.qmbox.ru/...", "expiresAt": "..." }`. Публичные ссылки живут 30 дней, слаг случайный, лимиты — по IP.
+
+Админский API работает только на `r3.qmbox.ru` (и на резервном `workers.dev`). На публичном домене `/api/links`, `/api/stats` и `/api/settings/*` отдают `404`.
+
 В режиме **ключа** и **пароля** защищённые запросы требуют заголовок:
 
 ```
 Authorization: Bearer <ADMIN_KEY или сессионный токен>
 ```
 
-В режиме **без пароля** авторизация не нужна. Публичные маршруты входа:
+В режиме **без пароля** авторизация не нужна. Публичные маршруты входа (только админский домен):
 
 ```
 GET  /api/auth/status     # текущий режим и наличие пароля
@@ -145,10 +167,10 @@ GET   /api/settings/auth
 PATCH /api/settings/auth  # { "mode": "key" | "password" | "open", "password": "..." }
 ```
 
-### Создать ссылку
+### Создать ссылку через админку
 
 ```bash
-curl -X POST https://s.qmbox.ru/api/links \
+curl -X POST https://r3.qmbox.ru/api/links \
   -H "Authorization: Bearer $ADMIN_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -188,18 +210,34 @@ GET    /api/links/:id/qr.svg
 
 ## Домены
 
-Основной адрес — `s.qmbox.ru`. Он прописан в `routes` и `PUBLIC_BASE`, DNS-запись и сертификат создаёт Cloudflare.
+- **`s.qmbox.ru`** — публичный сайт и короткие ссылки.
+- **`r3.qmbox.ru`** — только админка.
+- **`s.r-links.workers.dev`** — резервный вход (публичный корень + админка по `/admin`).
 
-Чтобы добавить ещё один домен, допишите маршрут в `wrangler.jsonc`:
+Оба кастомных домена прописаны в `routes`; для `r3.qmbox.ru` нужна проксируемая DNS-запись: `A → 192.0.2.0` или `AAAA → 100::`.
+
+Чтобы добавить ещё один домен, допишите маршрут:
 
 ```jsonc
 "routes": [
   { "pattern": "s.qmbox.ru", "custom_domain": true },
+  { "pattern": "r3.qmbox.ru", "custom_domain": true },
   { "pattern": "go.reload23.ru", "custom_domain": true }
 ]
 ```
 
-Затем `npx wrangler deploy`. Не забудьте обновить `PUBLIC_BASE` на канонический адрес. Старый `workers.dev` продолжит работать как запасной вход, если не отключить `workers_dev`.
+Затем `npx wrangler deploy` и обновите `PUBLIC_BASE`/`PUBLIC_HOST`, если домен публичный.
+
+## Turnstile
+
+Публичное создание защищено лимитами и honeypot. Для капчи:
+
+1. Cloudflare → **Turnstile** → Add site → домен `s.qmbox.ru`, режим Managed.
+2. Site key укажите в `wrangler.jsonc` → `TURNSTILE_SITE_KEY`.
+3. Secret добавьте командой `npx wrangler secret put TURNSTILE_SECRET`.
+4. Выполните `npx wrangler deploy`.
+
+Пока `TURNSTILE_SECRET` не задан, капча пропускается и работают только лимиты. После настройки форма начнёт показывать виджет, а сервер будет проверять токен.
 
 ## Бэкапы
 
@@ -218,21 +256,25 @@ npx wrangler d1 execute r3links --remote --file=backups/r3links-YYYYMMDD-HHMMSS.
 ## Проверка живого деплоя
 
 ```bash
-SHORT_BASE=https://s.qmbox.ru ADMIN_KEY=... ./scripts/smoke.sh
+PUBLIC_BASE=https://s.qmbox.ru ADMIN_BASE=https://r3.qmbox.ru ADMIN_KEY=... ./scripts/smoke.sh
 ```
+
+Пока DNS для `r3.qmbox.ru` не готов, в качестве `ADMIN_BASE` можно использовать `https://s.r-links.workers.dev`.
 
 ## Безопасность и ограничения
 
-- Админ-ключ сравнивается за постоянное время; API недоступно без него в режиме ключа.
+- Админ-ключ сравнивается за постоянное время; админский API недоступен на публичном домене.
+- Публичное создание: случайный слаг, срок 30 дней, лимиты по IP, honeypot и Turnstile (если настроен).
+- Публичные ссылки могут вести на фишинг: админ видит их в списке и может отключить или удалить.
 - Пароль админки хранится как PBKDF2-хеш в D1. Сессионные токены подписаны `ADMIN_KEY`; смена пароля или режима инвалидирует старые токены.
 - `ADMIN_KEY` всегда принимается как резервный вход, даже в открытом режиме.
-- В режиме **без пароля** авторизации нет: любой посетитель `/admin` получает полный доступ. Включайте осознанно.
+- В режиме **без пароля** авторизации нет: любой посетитель админского домена получает полный доступ. Включайте осознанно.
 - Для изменяющих запросов проверяется `Origin`.
 - Пароли ссылок хранятся как PBKDF2-SHA-256 (10 000 итераций — чтобы укладываться в CPU-лимит бесплатного тарифа).
 - Сырые IP не сохраняются: только усечённый HMAC от IP и даты.
 - Пароль защищает от случайных посетителей, но не заменяет полноценную авторизацию.
 - Лимит переходов проверяется перед редиректом; при одновременных запросах возможен небольшой перерасход.
-- Для борьбы с флудом на публичные редиректы можно добавить Rate Limiting в Cloudflare.
+- Для дополнительной защиты публичного создания можно добавить Rate Limiting в Cloudflare.
 - Смена слага делает старый адрес недействительным: алиасы не ведутся.
 - Каждый переход — одно чтение ссылки и две записи в D1 (клик и счётчик). Бесплатного лимита D1 (100 000 записей в день) хватает примерно на 50 000 переходов в день.
 - Бесплатный тариф Workers — 100 000 запросов в день; для личного сократителя этого достаточно.
@@ -243,12 +285,18 @@ SHORT_BASE=https://s.qmbox.ru ADMIN_KEY=... ./scripts/smoke.sh
 r3links/
   src/
     index.ts        маршруты, редирект, пароль
-    api.ts          JSON API
+    public.html     публичный сайт
+    public-api.ts   публичное создание ссылок
+    api.ts          JSON API админки
     admin.html      админка
+    auth-routes.ts  вход по паролю
+    settings.ts     режимы доступа
+    session.ts      сессионные токены
     links.ts        валидация и работа со ссылками
     passwords.ts    PBKDF2 и cookie
     slugs.ts        слаги
     auth.ts         админ-ключ и Origin
+    http.ts         разбор JSON и ошибки
     pages.ts        страницы ошибок и пароля
     types.ts        типы
     utils.ts        утилиты

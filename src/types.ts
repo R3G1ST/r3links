@@ -4,6 +4,13 @@ export interface Env {
   IP_HASH_SECRET: string;
   UNLOCK_SECRET: string;
   PUBLIC_BASE?: string;
+  ADMIN_HOST?: string;
+  PUBLIC_HOST?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
+  PUBLIC_RATE_PER_HOUR?: string;
+  PUBLIC_RATE_PER_DAY?: string;
+  PUBLIC_TTL_DAYS?: string;
   ENVIRONMENT?: string;
 }
 
@@ -19,6 +26,7 @@ export interface LinkRow {
   active: number;
   created_at: number;
   updated_at: number;
+  source: string;
 }
 
 export interface ClickRow {
@@ -47,6 +55,7 @@ export interface LinkView {
   expiresAt: string | null;
   createdAt: string;
   updatedAt: string;
+  source: string;
 }
 
 export interface LinkSummary {
