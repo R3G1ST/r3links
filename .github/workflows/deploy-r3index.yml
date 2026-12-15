@@ -85,3 +85,12 @@ jobs:
           if [ -n "$CLIENT_SECRET" ]; then
             printf '%s' "$CLIENT_SECRET" | npx --yes wrangler@4 secret put GITHUB_CLIENT_SECRET --config worker/wrangler.toml
           fi
+
+      - name: Copy Cloudflare secrets to r3-index-api
+        env:
+          GH_TOKEN: ${{ secrets.R3INDEX_GH_TOKEN }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          gh secret set CLOUDFLARE_API_TOKEN -R R3G1ST/r3-index-api --body "$CF_TOKEN"
+          gh secret set CLOUDFLARE_ACCOUNT_ID -R R3G1ST/r3-index-api --body "$CF_ACCOUNT"
